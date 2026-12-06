@@ -4,7 +4,8 @@ import { AuthenticatedShell } from "../AuthenticatedShell";
 import { authenticatedQueries } from "../route-queries";
 
 export const Route = createFileRoute("/_authenticated")({
-  context: ({ context }) => authenticatedQueries(context.getAuthToken),
+  context: ({ context }) =>
+    authenticatedQueries(context.getAuthToken, context.queryClient),
   beforeLoad: async ({ context, location }) => {
     await context.authService.waitForAuth();
     const user = context.authService.getUser();

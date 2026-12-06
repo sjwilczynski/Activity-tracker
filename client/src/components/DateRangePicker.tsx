@@ -1,4 +1,4 @@
-import { format, isValid } from "date-fns";
+import { isValid, lightFormat } from "date-fns";
 import { Calendar } from "lucide-react";
 import { useState } from "react";
 import { Button } from "./ui/button";
@@ -26,7 +26,7 @@ type DateRangePickerProps = {
 
 function toDateString(date: Date | null): string {
   if (!date || !isValid(date)) return "";
-  return format(date, "yyyy-MM-dd");
+  return lightFormat(date, "yyyy-MM-dd");
 }
 
 function fromDateString(str: string): Date | null {

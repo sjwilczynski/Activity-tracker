@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
 import { type ChangeEvent, useMemo, useState } from "react";
 import { type ActivityRecordWithId, useCategories } from "../../data";
+import { useIsMobile } from "../../hooks/use-mobile";
 import { Button } from "../ui/button";
 import {
   Card,
@@ -54,6 +55,7 @@ function formatMonthKey(key: string): string {
 
 export function SummaryTable(props: Props) {
   const { records, totalCount } = props;
+  const isMobile = useIsMobile();
 
   const { data: categories } = useCategories();
   const categoryNameById = useMemo(() => {
@@ -71,18 +73,20 @@ export function SummaryTable(props: Props) {
     return null;
   }
 
-  const pageRecords = records.slice(
-    page * rowsPerPage,
-    page * rowsPerPage + rowsPerPage
-  );
-  const monthGroups = groupByMonth(pageRecords);
-  const sortedMonthKeys = Object.keys(monthGroups).sort((a, b) =>
-    b.localeCompare(a)
-  );
-
   const totalPages = Math.ceil(records.length / rowsPerPage);
-  const rangeStart = records.length === 0 ? 0 : page * rowsPerPage + 1;
-  const rangeEnd = Math.min((page + 1) * rowsPerPage, records.length);
+  const currentPage = totalPages === 0 ? 0 : Math.min(page, totalPages - 1);
+
+  const pageRecords = records.slice(
+    currentPage * rowsPerPage,
+    currentPage * rowsPerPage + rowsPerPage
+  );
+  const monthGroups = isMobile ? null : groupByMonth(pageRecords);
+  const sortedMonthKeys = monthGroups
+    ? Object.keys(monthGroups).sort((a, b) => b.localeCompare(a))
+    : [];
+
+  const rangeStart = records.length === 0 ? 0 : currentPage * rowsPerPage + 1;
+  const rangeEnd = Math.min((currentPage + 1) * rowsPerPage, records.length);
 
   const handleRowsPerPageChange = (e: ChangeEvent<HTMLSelectElement>) => {
     setRowsPerPage(parseInt(e.target.value, 10));
@@ -110,47 +114,42 @@ export function SummaryTable(props: Props) {
           </div>
         ) : (
           <>
-            {/* Desktop: Month-grouped rows */}
-            <div
-              key={`desktop-${page}`}
-              className="hidden md:block space-y-1 animate-content-fade-in"
-            >
-              {sortedMonthKeys.map((monthKey) => (
-                <div key={monthKey}>
-                  <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#EDF3FA] dark:bg-[#253550] mb-1">
-                    <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#5085BE] dark:text-[#6b9fd4]">
-                      {formatMonthKey(monthKey)}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      ({monthGroups[monthKey].length})
-                    </span>
+            {isMobile ? (
+              <div className="space-y-3">
+                {pageRecords.map((record) => (
+                  <RowInReadMode
+                    key={record.id}
+                    record={record}
+                    categoryName={categoryNameById.get(record.categoryId) ?? ""}
+                    isMobile
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="space-y-1">
+                {sortedMonthKeys.map((monthKey) => (
+                  <div key={monthKey}>
+                    <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#EDF3FA] dark:bg-[#253550] mb-1">
+                      <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#5085BE] dark:text-[#6b9fd4]">
+                        {formatMonthKey(monthKey)}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        ({monthGroups![monthKey].length})
+                      </span>
+                    </div>
+                    {monthGroups![monthKey].map((record) => (
+                      <RowInReadMode
+                        key={record.id}
+                        record={record}
+                        categoryName={
+                          categoryNameById.get(record.categoryId) ?? ""
+                        }
+                      />
+                    ))}
                   </div>
-                  {monthGroups[monthKey].map((record) => (
-                    <RowInReadMode
-                      key={record.id}
-                      record={record}
-                      categoryName={
-                        categoryNameById.get(record.categoryId) ?? ""
-                      }
-                    />
-                  ))}
-                </div>
-              ))}
-            </div>
-
-            {/* Mobile: Card list */}
-            <div
-              key={`mobile-${page}`}
-              className="md:hidden space-y-3 animate-content-fade-in"
-            >
-              {pageRecords.map((record) => (
-                <RowInReadMode
-                  key={record.id}
-                  record={record}
-                  categoryName={categoryNameById.get(record.categoryId) ?? ""}
-                />
-              ))}
-            </div>
+                ))}
+              </div>
+            )}
 
             {/* Pagination */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t mt-6">
@@ -177,8 +176,8 @@ export function SummaryTable(props: Props) {
                     variant="outline"
                     size="icon"
                     className="size-8"
-                    onClick={() => setPage((p) => p - 1)}
-                    disabled={page === 0}
+                    onClick={() => setPage(currentPage - 1)}
+                    disabled={currentPage === 0}
                     aria-label="Go to previous page"
                   >
                     <ChevronLeft className="size-4" />
@@ -187,8 +186,8 @@ export function SummaryTable(props: Props) {
                     variant="outline"
                     size="icon"
                     className="size-8"
-                    onClick={() => setPage((p) => p + 1)}
-                    disabled={page >= totalPages - 1}
+                    onClick={() => setPage(currentPage + 1)}
+                    disabled={currentPage >= totalPages - 1}
                     aria-label="Go to next page"
                   >
                     <ChevronRight className="size-4" />

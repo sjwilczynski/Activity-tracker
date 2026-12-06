@@ -16,11 +16,14 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import type { Category } from "../../data";
+import { useIsMobile } from "../../hooks/use-mobile";
 import { AddCategoryButton } from "./AddCategoryButton";
 import { DeleteCategoryButton } from "./DeleteCategoryButton";
 import { EditCategoryButton } from "./EditCategoryButton";
 
 export function CategoriesTab({ categories }: { categories: Category[] }) {
+  const isMobile = useIsMobile();
+
   return (
     <Card>
       <CardHeader>
@@ -43,45 +46,40 @@ export function CategoriesTab({ categories }: { categories: Category[] }) {
               Create your first category to get started
             </p>
           </div>
+        ) : isMobile ? (
+          <div className="space-y-2">
+            {categories.map((category) => (
+              <CategoryCard
+                key={category.id}
+                category={category}
+                otherCategories={categories.filter((c) => c.id !== category.id)}
+              />
+            ))}
+          </div>
         ) : (
-          <>
-            {/* Desktop table */}
-            <div className="hidden sm:block rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Activity Names</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {categories.map((category) => (
-                    <CategoryRow
-                      key={category.id}
-                      category={category}
-                      otherCategories={categories.filter(
-                        (c) => c.id !== category.id
-                      )}
-                    />
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            {/* Mobile cards */}
-            <div className="sm:hidden space-y-2">
-              {categories.map((category) => (
-                <CategoryCard
-                  key={category.id}
-                  category={category}
-                  otherCategories={categories.filter(
-                    (c) => c.id !== category.id
-                  )}
-                />
-              ))}
-            </div>
-          </>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Name</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Activity Names</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {categories.map((category) => (
+                  <CategoryRow
+                    key={category.id}
+                    category={category}
+                    otherCategories={categories.filter(
+                      (c) => c.id !== category.id
+                    )}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>

@@ -57,6 +57,19 @@ test("supports a large legend, keyboard values, and mobile access", async ({
     active: true,
     date: "2025-01-15",
   }));
+  await page.route("**/api/bootstrap*", (route) =>
+    route.fulfill({
+      json: {
+        activities: records,
+        categories,
+        preferences: {
+          groupByCategory: true,
+          funAnimations: true,
+          isLightTheme: true,
+        },
+      },
+    })
+  );
   await page.route("**/api/activities*", (route) =>
     route.fulfill({ json: records })
   );
@@ -112,31 +125,42 @@ test("lets mobile users toggle an activity with a maximum-length name", async ({
   page,
 }) => {
   const name = "W".repeat(50);
-  await page.route("**/api/activities*", (route) =>
+  const longActivities = [
+    {
+      id: "long-name",
+      name,
+      categoryId: "custom",
+      active: true,
+      date: "2025-01-15",
+    },
+  ];
+  const longCategories = [
+    {
+      id: "custom",
+      name: "Custom",
+      description: "",
+      active: true,
+      activityNames: [name],
+    },
+  ];
+  await page.route("**/api/bootstrap*", (route) =>
     route.fulfill({
-      json: [
-        {
-          id: "long-name",
-          name,
-          categoryId: "custom",
-          active: true,
-          date: "2025-01-15",
+      json: {
+        activities: longActivities,
+        categories: longCategories,
+        preferences: {
+          groupByCategory: true,
+          funAnimations: true,
+          isLightTheme: true,
         },
-      ],
+      },
     })
   );
+  await page.route("**/api/activities*", (route) =>
+    route.fulfill({ json: longActivities })
+  );
   await page.route("**/api/categories*", (route) =>
-    route.fulfill({
-      json: [
-        {
-          id: "custom",
-          name: "Custom",
-          description: "",
-          active: true,
-          activityNames: [name],
-        },
-      ],
-    })
+    route.fulfill({ json: longCategories })
   );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/charts");

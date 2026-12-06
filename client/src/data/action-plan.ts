@@ -15,16 +15,12 @@ import {
 import type { WriteStep } from "./mutation-write";
 import {
   getActivitiesQueryId,
-  getActivitiesQueryIdWithLimit,
   getCategoriesQueryId,
   getPreferencesQueryId,
 } from "./react-query-config/query-constants";
 import type { ActivityRecordServer } from "./types";
 
-export const activityQueries = [
-  getActivitiesQueryId,
-  getActivitiesQueryIdWithLimit,
-];
+export const activityQueries = [getActivitiesQueryId];
 export const categoryQueries = [...activityQueries, getCategoriesQueryId];
 export const allQueries = [...categoryQueries, getPreferencesQueryId];
 

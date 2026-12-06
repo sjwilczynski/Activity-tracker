@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { format, subDays } from "date-fns";
 import { Activity, Calendar, CalendarDays, Clock } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useAuth } from "../auth";
 import { AddActivityForm } from "../components/forms/AddActivityForm/AddActivityForm";
 import { AddWithDetailsDialog } from "../components/forms/AddActivityForm/AddWithDetailsDialog";
 import { IntensityBadge } from "../components/IntensityBadge";
-import { OnboardingCard } from "../components/OnboardingCard";
+import { Loading } from "../components/states/Loading";
 import {
   Card,
   CardAction,
@@ -16,9 +16,15 @@ import {
   CardTitle,
 } from "../components/ui/card";
 import { WeeklyHeatmapCard } from "../components/visualization/WeeklyHeatmap";
-import { sortDescendingByDate, type ActivityRecordWithId } from "../data";
+import type { ActivityRecordWithId } from "../data";
 import { getActivityColor } from "../utils/colors";
 import { useWelcomeData } from "./useWelcomeData";
+
+const OnboardingCard = lazy(() =>
+  import("../components/OnboardingCard").then((m) => ({
+    default: m.OnboardingCard,
+  }))
+);
 
 const STAT_ICONS = [
   { icon: Activity, colorVar: "var(--color-chart-2)" },
@@ -27,32 +33,70 @@ const STAT_ICONS = [
   { icon: Clock, colorVar: "var(--color-chart-5)" },
 ] as const;
 
-function useStats(allData: ActivityRecordWithId[] | undefined) {
-  if (!allData) {
-    return null;
-  }
-  const now = new Date();
-  const sevenDaysAgo = subDays(now, 7);
-  const thirtyDaysAgo = subDays(now, 30);
-  const active = allData.filter((a) => a.active);
-  const sorted = sortDescendingByDate([...active]);
-  const total = allData.length;
-  const lastWeek = active.filter((a) => a.date >= sevenDaysAgo).length;
-  const lastMonth = active.filter((a) => a.date >= thirtyDaysAgo).length;
-  const last = sorted[0];
-  return { total, lastWeek, lastMonth, last };
+const RECENT_LIMIT = 5;
+
+function isMoreRecent(
+  candidate: ActivityRecordWithId,
+  existing: ActivityRecordWithId
+): boolean {
+  const diff = candidate.date.getTime() - existing.date.getTime();
+  return diff !== 0 ? diff > 0 : candidate.id > existing.id;
 }
 
-function useStatCards(allData: ActivityRecordWithId[] | undefined) {
-  const stats = useStats(allData);
-  if (!stats) {
-    return [
-      { title: "Total Activities", value: "--", subtitle: "All time" },
-      { title: "Last 7 Days", value: "--", subtitle: "Active activities" },
-      { title: "Last 30 Days", value: "--", subtitle: "Active activities" },
-      { title: "Last Activity", value: "--", subtitle: "-" },
-    ];
+export function computeDashboardMetrics(
+  allData: ActivityRecordWithId[],
+  now: Date = new Date()
+) {
+  const sevenDaysAgoMs = subDays(now, 7).getTime();
+  const thirtyDaysAgoMs = subDays(now, 30).getTime();
+
+  let lastWeek = 0;
+  let lastMonth = 0;
+  let lastActive: ActivityRecordWithId | undefined;
+  const recent: ActivityRecordWithId[] = [];
+
+  for (let i = 0; i < allData.length; i++) {
+    const entry = allData[i];
+    const ms = entry.date.getTime();
+
+    if (entry.active) {
+      if (ms >= sevenDaysAgoMs) lastWeek++;
+      if (ms >= thirtyDaysAgoMs) lastMonth++;
+      if (!lastActive || isMoreRecent(entry, lastActive)) {
+        lastActive = entry;
+      }
+    }
+
+    // Keep top 5 most recent entries (breaking same-day ties by newest key)
+    // without copying or sorting the entire array.
+    if (
+      recent.length < RECENT_LIMIT ||
+      isMoreRecent(entry, recent[recent.length - 1])
+    ) {
+      let insertAt = recent.length;
+      while (insertAt > 0 && isMoreRecent(entry, recent[insertAt - 1])) {
+        insertAt--;
+      }
+      recent.splice(insertAt, 0, entry);
+      if (recent.length > RECENT_LIMIT) recent.pop();
+    }
   }
+
+  return {
+    stats: {
+      total: allData.length,
+      lastWeek,
+      lastMonth,
+      last: lastActive,
+    },
+    recentActivities: recent,
+    lastActivity: recent[0],
+  };
+}
+
+function buildStatCards(
+  stats: ReturnType<typeof computeDashboardMetrics>["stats"]
+) {
   return [
     {
       title: "Total Activities",
@@ -78,63 +122,23 @@ function useStatCards(allData: ActivityRecordWithId[] | undefined) {
   ];
 }
 
-export const Welcome = () => {
-  const { user } = useAuth();
-  const {
-    recentActivities: limitedData,
-    categories,
-    history,
-  } = useWelcomeData();
-  const allData = history.data;
+function WelcomeBody() {
+  const { categories, activities } = useWelcomeData();
   const [onboardingSkipped, setOnboardingSkipped] = useState(false);
-  const lastActivity = limitedData
-    ? sortDescendingByDate([...limitedData])[0]
-    : undefined;
-  const recentActivities = limitedData
-    ? sortDescendingByDate([...limitedData]).slice(0, 5)
-    : [];
 
-  const statCards = useStatCards(allData);
-
-  const showOnboarding =
-    !onboardingSkipped && categories !== undefined && categories.length === 0;
-
-  const header = (
-    <div>
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary tabular-nums">
-        {format(new Date(), "EEEE, MMM d")}
-      </p>
-      <h1 className="text-2xl sm:text-3xl font-bold heading-gradient mt-1">
-        Welcome{user?.displayName ? `, ${user.displayName}` : ""}
-      </h1>
-      <p className="text-muted-foreground mt-1">
-        Track your activities and stay healthy
-      </p>
-    </div>
+  const { stats, recentActivities, lastActivity } = useMemo(
+    () => computeDashboardMetrics(activities),
+    [activities]
   );
 
-  if (showOnboarding) {
-    return (
-      <div className="space-y-4 sm:space-y-6">
-        {header}
-        <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />
-      </div>
-    );
+  const statCards = buildStatCards(stats);
+
+  if (!onboardingSkipped && categories.length === 0) {
+    return <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />;
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {header}
-
-      {history.isError && (
-        <div role="alert" className="text-sm text-destructive">
-          Activity statistics could not be loaded.{" "}
-          <button className="underline" onClick={() => void history.refetch()}>
-            Try again
-          </button>
-        </div>
-      )}
-
+    <>
       {/* Stat Cards */}
       <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
         {statCards.map((stat, i) => {
@@ -257,6 +261,29 @@ export const Welcome = () => {
           </CardContent>
         </Card>
       </div>
+    </>
+  );
+}
+
+export const Welcome = () => {
+  const { user } = useAuth();
+
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary tabular-nums">
+          {format(new Date(), "EEEE, MMM d")}
+        </p>
+        <h1 className="text-2xl sm:text-3xl font-bold heading-gradient mt-1">
+          Welcome{user?.displayName ? `, ${user.displayName}` : ""}
+        </h1>
+        <p className="text-muted-foreground mt-1">
+          Track your activities and stay healthy
+        </p>
+      </div>
+      <Suspense fallback={<Loading />}>
+        <WelcomeBody />
+      </Suspense>
     </div>
   );
 };

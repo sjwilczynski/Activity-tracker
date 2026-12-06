@@ -16,12 +16,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 function observeFamilies(client: QueryClient) {
   const reads: string[] = [];
-  const stops = [
-    "activities",
-    "activitiesWithLimit",
-    "categories",
-    "preferences",
-  ].map((key) => {
+  const stops = ["activities", "categories", "preferences"].map((key) => {
     client.setQueryData([key], []);
     return new QueryObserver(client, {
       queryKey: [key],
@@ -55,7 +50,7 @@ it("adds through a native mutation and refreshes only active affected families o
     ).resolves.toBeUndefined();
     expect(observer.getCurrentResult().isSuccess).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(reads.sort()).toEqual(["activities", "activitiesWithLimit"]);
+    expect(reads.sort()).toEqual(["activities"]);
   } finally {
     stop();
     client.clear();
@@ -76,11 +71,7 @@ it("refreshes each active family once after both ordered category deletion write
       })
     ).mutate({ id: "sports", mode: "delete" });
     expect(fetch).toHaveBeenCalledTimes(2);
-    expect(reads.sort()).toEqual([
-      "activities",
-      "activitiesWithLimit",
-      "categories",
-    ]);
+    expect(reads.sort()).toEqual(["activities", "categories"]);
   } finally {
     stop();
     client.clear();

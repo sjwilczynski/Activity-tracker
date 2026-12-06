@@ -1,5 +1,5 @@
 import { Search } from "lucide-react";
-import { useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { DateRangePicker } from "../components/DateRangePicker";
 import { DeleteAllButton } from "../components/DeleteAllButton";
 import { ExportButton } from "../components/ExportButton";
@@ -25,9 +25,26 @@ export const ActivityList = () => {
   const { startDate, endDate } = useDateRange();
   const [dateRange, setDateRange] = useDateRangeState();
   const [searchQuery, setSearchQuery] = useState("");
+  const deferredQuery = useDeferredValue(searchQuery);
 
   const exportUserData = useExportUserData();
   const isFetchingActivities = useIsFetchingActivities();
+
+  const filtered = useMemo(
+    () =>
+      data?.length
+        ? sortDescendingByDate([...filterByDateRange(data, startDate, endDate)])
+        : [],
+    [data, startDate, endDate]
+  );
+
+  const searchFiltered = useMemo(() => {
+    const query = deferredQuery.trim().toLowerCase();
+    if (!query) return filtered;
+    return filtered.filter((record) =>
+      record.name.toLowerCase().includes(query)
+    );
+  }, [filtered, deferredQuery]);
 
   if (isLoading) {
     return <Loading />;
@@ -38,16 +55,6 @@ export const ActivityList = () => {
   }
 
   const hasData = !!data?.length;
-
-  const filtered = hasData
-    ? sortDescendingByDate(filterByDateRange(data, startDate, endDate))
-    : [];
-
-  const searchFiltered = searchQuery
-    ? filtered.filter((record) =>
-        record.name.toLowerCase().includes(searchQuery.toLowerCase())
-      )
-    : filtered;
 
   return (
     <div className="space-y-4 sm:space-y-6">

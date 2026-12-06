@@ -1,5 +1,6 @@
 import { format } from "date-fns";
 import { useId } from "react";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { HeatmapCell } from "./HeatmapCell";
 import { getMonthLabels, type WeeklyBucket } from "./weekly-heatmap-data";
 
@@ -31,42 +32,44 @@ export function WeeklyHeatmap({ buckets, monthLabels }: WeeklyHeatmapProps) {
   const summaryId = useId();
 
   return (
-    <div className="pb-1">
-      <p id={summaryId} className="sr-only">
-        {buildSummary(buckets)}
-      </p>
-      {/*
-        Continuous strip that WRAPS instead of horizontal-scrolling: on wide
-        containers all 52 weeks sit on one GitHub-style row; on narrow screens
-        they flow onto further rows. Each month's first cell carries its own
-        label in the reserved space above it (absolute, relative to the cell),
-        so month markers stay correctly positioned no matter where they wrap.
-      */}
-      <div
-        className="flex flex-wrap"
-        role="group"
-        aria-label={`Weekly activity heatmap, last ${buckets.length} weeks`}
-        aria-describedby={summaryId}
-        style={{ columnGap: `${GAP_PX}px`, rowGap: 0 }}
-      >
-        {buckets.map((bucket, index) => (
-          <div
-            key={bucket.weekStart.getTime()}
-            className="relative"
-            style={{ marginTop: `${LABEL_SPACE_PX}px` }}
-          >
-            {labels[index] && (
-              <span
-                aria-hidden="true"
-                className="absolute -top-[14px] left-0 text-[10px] leading-none text-muted-foreground whitespace-nowrap"
-              >
-                {labels[index]}
-              </span>
-            )}
-            <HeatmapCell bucket={bucket} />
-          </div>
-        ))}
+    <TooltipProvider>
+      <div className="pb-1">
+        <p id={summaryId} className="sr-only">
+          {buildSummary(buckets)}
+        </p>
+        {/*
+          Continuous strip that WRAPS instead of horizontal-scrolling: on wide
+          containers all 52 weeks sit on one GitHub-style row; on narrow screens
+          they flow onto further rows. Each month's first cell carries its own
+          label in the reserved space above it (absolute, relative to the cell),
+          so month markers stay correctly positioned no matter where they wrap.
+        */}
+        <div
+          className="flex flex-wrap"
+          role="group"
+          aria-label={`Weekly activity heatmap, last ${buckets.length} weeks`}
+          aria-describedby={summaryId}
+          style={{ columnGap: `${GAP_PX}px`, rowGap: 0 }}
+        >
+          {buckets.map((bucket, index) => (
+            <div
+              key={bucket.weekStart.getTime()}
+              className="relative"
+              style={{ marginTop: `${LABEL_SPACE_PX}px` }}
+            >
+              {labels[index] && (
+                <span
+                  aria-hidden="true"
+                  className="absolute -top-[14px] left-0 text-[10px] leading-none text-muted-foreground whitespace-nowrap"
+                >
+                  {labels[index]}
+                </span>
+              )}
+              <HeatmapCell bucket={bucket} />
+            </div>
+          ))}
+        </div>
       </div>
-    </div>
+    </TooltipProvider>
   );
 }

@@ -1,4 +1,4 @@
-import { format, isValid, parseISO } from "date-fns";
+import { isValid, lightFormat, parseISO } from "date-fns";
 import { periodsFromParams, periodsToParam } from "../pages/compare-utils";
 
 export type AppSearch = {
@@ -8,7 +8,7 @@ export type AppSearch = {
 };
 
 export function serializeDate(date: Date | null): string | undefined {
-  return date && isValid(date) ? format(date, "yyyy-MM-dd") : undefined;
+  return date && isValid(date) ? lightFormat(date, "yyyy-MM-dd") : undefined;
 }
 
 export function deserializeDate(value: string | undefined): Date | null {

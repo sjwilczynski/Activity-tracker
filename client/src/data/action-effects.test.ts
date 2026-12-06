@@ -10,8 +10,6 @@ afterEach(() => vi.unstubAllGlobals());
 
 const cacheKeys = [
   ["activities"],
-  ["activitiesWithLimit", 5],
-  ["activitiesWithLimit", 20],
   ["categories"],
   ["preferences"],
   ["unrelated"],
@@ -33,7 +31,7 @@ function expectInvalidations(queryClient: QueryClient, expected: string[]) {
 }
 
 describe("native mutation effects", () => {
-  it("adding an entry invalidates every limited list without refreshing unrelated families", async () => {
+  it("adding an entry invalidates activities without refreshing unrelated families", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 200 }))
@@ -43,7 +41,7 @@ describe("native mutation effects", () => {
       ctx.queryClient,
       addActivitiesMutationOptions(ctx)
     ).mutate([{ date: "2026-09-06", name: "Running", categoryId: "sports" }]);
-    expectInvalidations(ctx.queryClient, ["activities", "activitiesWithLimit"]);
+    expectInvalidations(ctx.queryClient, ["activities"]);
   });
 
   it("uses reassignment-specific context if category deletion fails", async () => {
@@ -69,11 +67,7 @@ describe("native mutation effects", () => {
         "Activities reassigned, but the category could not be deleted. Request failed (status: 500)",
       status: 500,
     });
-    expectInvalidations(ctx.queryClient, [
-      "activities",
-      "activitiesWithLimit",
-      "categories",
-    ]);
+    expectInvalidations(ctx.queryClient, ["activities", "categories"]);
   });
 
   it.each([400, 401, 404, 409, 500])(
@@ -100,9 +94,7 @@ describe("native mutation effects", () => {
       expect(fetch).toHaveBeenCalledTimes(1);
       expectInvalidations(
         ctx.queryClient,
-        status === 409 || status >= 500
-          ? ["activities", "activitiesWithLimit"]
-          : []
+        status === 409 || status >= 500 ? ["activities"] : []
       );
     }
   );
@@ -129,7 +121,7 @@ describe("native mutation effects", () => {
         "Activities deleted, but the category could not be deleted. Not permitted",
       status: 403,
     });
-    expectInvalidations(ctx.queryClient, ["activities", "activitiesWithLimit"]);
+    expectInvalidations(ctx.queryClient, ["activities"]);
   });
 
   it.each([1, 2])(
@@ -157,7 +149,6 @@ describe("native mutation effects", () => {
       expect(fetch).toHaveBeenCalledTimes(lostStep);
       expectInvalidations(ctx.queryClient, [
         "activities",
-        "activitiesWithLimit",
         ...(lostStep === 2 ? ["categories"] : []),
       ]);
     }
@@ -208,7 +199,7 @@ describe("native mutation effects", () => {
         "Activities deleted, but the category could not be deleted. Signed out",
     });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expectInvalidations(ctx.queryClient, ["activities", "activitiesWithLimit"]);
+    expectInvalidations(ctx.queryClient, ["activities"]);
   });
 
   it("falls back to a generic message with step context when a network error has no message", async () => {

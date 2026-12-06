@@ -33,10 +33,20 @@ describe(
       );
       return router;
     };
-    const activityFetches = () =>
-      fetchMock.mock.calls.filter(([url]) =>
-        requestUrl(url).includes("/activities")
-      );
+    const bootstrapPayload = {
+      activities: [],
+      categories: [],
+      preferences: {
+        groupByCategory: true,
+        funAnimations: true,
+        isLightTheme: true,
+      },
+    };
+    const dataFetches = () =>
+      fetchMock.mock.calls.filter(([url]) => {
+        const u = requestUrl(url);
+        return u.includes("/bootstrap") || u.includes("/activities");
+      });
 
     beforeEach(() => {
       queryClient = new QueryClient({
@@ -44,7 +54,13 @@ describe(
       });
       vi.stubGlobal("window", { location: { origin: "https://example.test" } });
       vi.stubGlobal("fetch", fetchMock);
-      fetchMock.mockReset().mockImplementation(async () => Response.json([]));
+      fetchMock
+        .mockReset()
+        .mockImplementation(async (input) =>
+          requestUrl(input).includes("/bootstrap")
+            ? Response.json(bootstrapPayload)
+            : Response.json([])
+        );
     });
     afterEach(() => {
       queryClient.clear();
@@ -55,16 +71,13 @@ describe(
     describe.each(requiredRoutes)(
       "$path",
       ({ path, categories: needsCategories }) => {
-        it("waits for every required cold query before committing the page", async () => {
-          const responses: Array<() => void> = [];
+        it("waits for cold bootstrap data before committing the page with one request", async () => {
+          let resolveBootstrap!: () => void;
           fetchMock.mockImplementation((input) => {
-            const url = requestUrl(input);
-            if (
-              url.includes("/activities") ||
-              (needsCategories && url.includes("/categories"))
-            ) {
+            if (requestUrl(input).includes("/bootstrap")) {
               return new Promise<Response>((resolve) => {
-                responses.push(() => resolve(Response.json([])));
+                resolveBootstrap = () =>
+                  resolve(Response.json(bootstrapPayload));
               });
             }
             return Promise.resolve(Response.json([]));
@@ -75,19 +88,15 @@ describe(
             .then(() => {
               completed = true;
             });
-          const count = needsCategories ? 2 : 1;
-          await vi.waitFor(() => expect(responses).toHaveLength(count));
+          await vi.waitFor(() => expect(resolveBootstrap).toBeDefined());
           expect(completed).toBe(false);
-          if (needsCategories) {
-            responses[0]();
-            await vi.waitFor(() =>
-              expect(queryClient.getQueryData(activities.queryKey)).toEqual([])
-            );
-            expect(completed).toBe(false);
-          }
-          responses.at(-1)?.();
+          expect(fetchMock).toHaveBeenCalledTimes(1);
+          resolveBootstrap();
           await loading;
           expect(queryClient.getQueryData(activities.queryKey)).toEqual([]);
+          if (needsCategories) {
+            expect(queryClient.getQueryData(categories.queryKey)).toEqual([]);
+          }
           expect(router.state.matches.at(-1)?.status).toBe("success");
         });
 
@@ -96,10 +105,15 @@ describe(
           async (state) => {
             queryClient.setQueryData(activities.queryKey, [], { updatedAt: 1 });
             queryClient.setQueryData(categories.queryKey, [], { updatedAt: 1 });
+            queryClient.setQueryData(
+              ["preferences"],
+              bootstrapPayload.preferences,
+              { updatedAt: 1 }
+            );
             if (state === "invalidated")
               await queryClient.invalidateQueries({ refetchType: "none" });
             await create(path).load();
-            expect(activityFetches()).toHaveLength(0);
+            expect(dataFetches()).toHaveLength(0);
             expect(
               queryClient.getQueryState(activities.queryKey)
             ).toMatchObject({
@@ -119,7 +133,7 @@ describe(
         it("puts required cold failures in the route error boundary", async () => {
           const error = new Error("Required data unavailable");
           fetchMock.mockImplementation((input) =>
-            requestUrl(input).includes("/activities")
+            requestUrl(input).includes("/bootstrap")
               ? Promise.reject(error)
               : Promise.resolve(Response.json([]))
           );
@@ -146,10 +160,20 @@ describe(
       const observer = new QueryObserver(queryClient, options);
       const unsubscribe = observer.subscribe(() => {});
       try {
-        await vi.waitFor(() => expect(activityFetches()).toHaveLength(1));
+        await vi.waitFor(() =>
+          expect(
+            fetchMock.mock.calls.filter(([url]) =>
+              requestUrl(url).includes("/activities")
+            )
+          ).toHaveLength(1)
+        );
         expect(observer.options.queryFn).toBe(options.queryFn);
         await queryClient.invalidateQueries({ queryKey: options.queryKey });
-        expect(activityFetches()).toHaveLength(2);
+        expect(
+          fetchMock.mock.calls.filter(([url]) =>
+            requestUrl(url).includes("/activities")
+          )
+        ).toHaveLength(2);
         expect(observer.getCurrentResult().isStale).toBe(false);
       } finally {
         unsubscribe();
@@ -166,10 +190,10 @@ describe(
       const unsubscribe = observer.subscribe(() => {});
       try {
         void queryClient.invalidateQueries({ queryKey: options.queryKey });
-        await vi.waitFor(() => expect(activityFetches()).toHaveLength(2));
+        await vi.waitFor(() => expect(dataFetches()).toHaveLength(2));
         await router.invalidate();
         expect(observer.getCurrentResult().fetchStatus).toBe("fetching");
-        expect(activityFetches()).toHaveLength(2);
+        expect(dataFetches()).toHaveLength(2);
       } finally {
         unsubscribe();
       }
@@ -181,7 +205,7 @@ describe(
         queryKey: activities.queryKey,
         refetchType: "all",
       });
-      expect(activityFetches()).toHaveLength(2);
+      expect(dataFetches()).toHaveLength(2);
       expect(
         queryClient.getQueryState(activities.queryKey)?.isInvalidated
       ).toBe(false);
@@ -202,7 +226,7 @@ describe(
           (match) => match.routeId === "/_authenticated/compare"
         )!.context.activitiesQuery
       ).toBe(context.activitiesQuery);
-      expect(activityFetches()).toHaveLength(1);
+      expect(dataFetches()).toHaveLength(1);
     });
 
     it("pushes date edits, carries search between pages and replaces compare edits", async () => {
@@ -237,7 +261,7 @@ describe(
       expect(
         new URLSearchParams(router.history.location.search).get("periods")
       ).toBe("year-2026");
-      expect(activityFetches()).toHaveLength(1);
+      expect(dataFetches()).toHaveLength(1);
     });
   }
 );

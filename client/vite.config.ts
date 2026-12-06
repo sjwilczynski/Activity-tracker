@@ -38,6 +38,7 @@ export default defineConfig((): UserConfig => {
         ? [
             VitePWA({
               registerType: "autoUpdate",
+              injectRegister: "script-defer",
               outDir: "build/client",
               manifest: {
                 name: "Activity tracker",
@@ -71,6 +72,7 @@ export default defineConfig((): UserConfig => {
               },
               workbox: {
                 globPatterns: ["**/*.{js,css,html,ico,png,svg}"],
+                globIgnores: ["**/mockServiceWorker.js"],
               },
             }),
           ]
@@ -81,7 +83,7 @@ export default defineConfig((): UserConfig => {
       reactCompiler(),
     ],
     optimizeDeps: {
-      include: ["@tanstack/react-query", "@tanstack/react-router", "zod"],
+      include: ["@tanstack/react-query", "@tanstack/react-router", "zod/mini"],
     },
     resolve: {
       tsconfigPaths: true,

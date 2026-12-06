@@ -1,5 +1,5 @@
 import { Pencil } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ActivityNameConflict,
   findRenameTarget,
@@ -23,10 +23,12 @@ import { useRenameActivity } from "../../data/mutations";
 import { useFeedbackToast } from "../../hooks/useFeedbackToast";
 import { MergeActivityConfirmation } from "./MergeActivityConfirmation";
 
-export function EditActivityNameButton({
+function EditActivityNameDialogBody({
   activityName,
+  onPendingChange,
 }: {
   activityName: string;
+  onPendingChange: (pending: boolean) => void;
 }) {
   const [newName, setNewName] = useState(activityName);
   const [confirmation, setConfirmation] = useState<
@@ -38,6 +40,11 @@ export function EditActivityNameButton({
   const mutation = useRenameActivity();
   const { isPending } = mutation;
   const closeRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    onPendingChange(isPending);
+    return () => onPendingChange(false);
+  }, [isPending, onPendingChange]);
   const error =
     localError ??
     mutation.error?.message ??
@@ -100,23 +107,79 @@ export function EditActivityNameButton({
       } else {
         submitName();
       }
-    } catch (error) {
-      if (!(error instanceof ActivityNameConflict)) throw error;
-      setLocalError(error.message);
+    } catch (err) {
+      if (!(err instanceof ActivityNameConflict)) throw err;
+      setLocalError(err.message);
     }
   };
 
+  if (confirmation) {
+    return (
+      <MergeActivityConfirmation
+        activityName={activityName}
+        target={confirmation}
+        isPending={isPending}
+        error={error}
+        closeRef={closeRef}
+        onBack={() => setConfirmation(null)}
+        onConfirm={() => submitName(confirmation)}
+      />
+    );
+  }
+
   return (
-    <Dialog
-      onOpenChange={(isOpen) => {
-        if (isOpen && !isPending) {
-          mutation.reset();
-          setNewName(activityName);
-          setConfirmation(null);
-          setLocalError(null);
-        }
-      }}
-    >
+    <>
+      <DialogHeader>
+        <DialogTitle>Edit Activity Name</DialogTitle>
+        <DialogDescription>
+          {`This will update all activities with the name "${activityName}"`}
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-4 py-4">
+        <div className="space-y-2">
+          <Label htmlFor={`edit-name-${activityName}`}>New Activity Name</Label>
+          <Input
+            id={`edit-name-${activityName}`}
+            value={newName}
+            onChange={(e) => {
+              setNewName(e.target.value);
+              setLocalError(null);
+            }}
+            disabled={isPending}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !isPending && isValid) handleSubmit();
+            }}
+          />
+        </div>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <DialogFooter>
+        <DialogClose asChild>
+          <Button variant="outline" ref={closeRef} disabled={isPending}>
+            Cancel
+          </Button>
+        </DialogClose>
+        <Button disabled={!isValid || isPending} onClick={handleSubmit}>
+          {isPending ? "Updating..." : "Update Name"}
+        </Button>
+      </DialogFooter>
+    </>
+  );
+}
+
+export function EditActivityNameButton({
+  activityName,
+}: {
+  activityName: string;
+}) {
+  const [isPending, setIsPending] = useState(false);
+
+  return (
+    <Dialog>
       <DialogTrigger asChild>
         <Button
           variant="ghost"
@@ -128,62 +191,19 @@ export function EditActivityNameButton({
           <span className="sr-only">Edit</span>
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        {confirmation ? (
-          <MergeActivityConfirmation
-            activityName={activityName}
-            target={confirmation}
-            isPending={isPending}
-            error={error}
-            closeRef={closeRef}
-            onBack={() => setConfirmation(null)}
-            onConfirm={() => submitName(confirmation)}
-          />
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle>Edit Activity Name</DialogTitle>
-              <DialogDescription>
-                {`This will update all activities with the name "${activityName}"`}
-              </DialogDescription>
-            </DialogHeader>
-            <div className="space-y-4 py-4">
-              <div className="space-y-2">
-                <Label htmlFor={`edit-name-${activityName}`}>
-                  New Activity Name
-                </Label>
-                <Input
-                  id={`edit-name-${activityName}`}
-                  value={newName}
-                  onChange={(e) => {
-                    setNewName(e.target.value);
-                    setLocalError(null);
-                  }}
-                  disabled={isPending}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" && !isPending && isValid)
-                      handleSubmit();
-                  }}
-                />
-              </div>
-            </div>
-            {error && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <DialogFooter>
-              <DialogClose asChild>
-                <Button variant="outline" ref={closeRef} disabled={isPending}>
-                  Cancel
-                </Button>
-              </DialogClose>
-              <Button disabled={!isValid || isPending} onClick={handleSubmit}>
-                {isPending ? "Updating..." : "Update Name"}
-              </Button>
-            </DialogFooter>
-          </>
-        )}
+      <DialogContent
+        showCloseButton={!isPending}
+        onEscapeKeyDown={(e) => {
+          if (isPending) e.preventDefault();
+        }}
+        onInteractOutside={(e) => {
+          if (isPending) e.preventDefault();
+        }}
+      >
+        <EditActivityNameDialogBody
+          activityName={activityName}
+          onPendingChange={setIsPending}
+        />
       </DialogContent>
     </Dialog>
   );
