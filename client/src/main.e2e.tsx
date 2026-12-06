@@ -13,7 +13,19 @@ const defaultUser: User = {
 };
 let user: User | null =
   localStorage.getItem("e2e-signed-out") === "true" ? null : defaultUser;
+let initialized = localStorage.getItem("e2e-auth-pending") !== "true";
+let resolveInitialization: () => void = () => {};
+const initialization = initialized
+  ? Promise.resolve()
+  : new Promise<void>((resolve) => {
+      resolveInitialization = resolve;
+    });
 const listeners = new Set<(user: User | null) => void>();
+const completeInitialization = () => {
+  initialized = true;
+  resolveInitialization();
+  for (const listener of listeners) listener(user);
+};
 const setUser = (uid: string | null) => {
   user = uid ? { ...defaultUser, uid } : null;
   localStorage.setItem("e2e-signed-out", String(!user));
@@ -25,15 +37,15 @@ const updateProfile = (displayName: string) => {
   for (const listener of listeners) listener(user);
 };
 const auth: AuthAdapter = {
-  waitForAuth: async () => {},
-  getUser: () => user,
+  waitForAuth: () => initialization,
+  getUser: () => (initialized ? user : null),
   getIdToken: async () => {
-    if (!user) throw new Error("Not authenticated");
+    if (!initialized || !user) throw new Error("Not authenticated");
     return `mock-token-${user.uid}`;
   },
   onAuthStateChanged: (callback) => {
     listeners.add(callback);
-    callback(user);
+    if (initialized) callback(user);
     return () => {
       listeners.delete(callback);
     };
@@ -55,10 +67,14 @@ const auth: AuthAdapter = {
 declare global {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- Extend the browser Window declaration for the E2E adapter.
   interface Window {
-    __e2eAuth: { setUser: typeof setUser; updateProfile: typeof updateProfile };
+    __e2eAuth: {
+      setUser: typeof setUser;
+      updateProfile: typeof updateProfile;
+      completeInitialization: typeof completeInitialization;
+    };
   }
 }
-window.__e2eAuth = { setUser, updateProfile };
+window.__e2eAuth = { setUser, updateProfile, completeInitialization };
 const root = document.getElementById("root");
 if (!root) throw new Error("Application root is missing");
 createRoot(root).render(
