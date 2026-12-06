@@ -1,4 +1,8 @@
-import { queryOptions, type QueryClient } from "@tanstack/react-query";
+import {
+  notifyManager,
+  queryOptions,
+  type QueryClient,
+} from "@tanstack/react-query";
 import type { GetAuthToken } from "../data/apiClient";
 import {
   fetchActivities,
@@ -44,15 +48,17 @@ function createSharedQueries(
         (data) => {
           if (pending === active) pending = null;
           bootstrapped = true;
-          if (queryClient.getQueryData(getActivitiesQueryId) === undefined) {
-            queryClient.setQueryData(getActivitiesQueryId, data.activities);
-          }
-          if (queryClient.getQueryData(getCategoriesQueryId) === undefined) {
-            queryClient.setQueryData(getCategoriesQueryId, data.categories);
-          }
-          if (queryClient.getQueryData(getPreferencesQueryId) === undefined) {
-            queryClient.setQueryData(getPreferencesQueryId, data.preferences);
-          }
+          notifyManager.batch(() => {
+            if (queryClient.getQueryData(getActivitiesQueryId) === undefined) {
+              queryClient.setQueryData(getActivitiesQueryId, data.activities);
+            }
+            if (queryClient.getQueryData(getCategoriesQueryId) === undefined) {
+              queryClient.setQueryData(getCategoriesQueryId, data.categories);
+            }
+            if (queryClient.getQueryData(getPreferencesQueryId) === undefined) {
+              queryClient.setQueryData(getPreferencesQueryId, data.preferences);
+            }
+          });
           return data;
         },
         (error: unknown) => {

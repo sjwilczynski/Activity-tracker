@@ -140,7 +140,7 @@ function buildStatCards(
 
 export const Welcome = () => {
   const { user } = useAuth();
-  const { categories, history } = useWelcomeData();
+  const { categories, isCategoriesLoading, history } = useWelcomeData();
   const allData = history.data;
   const [onboardingSkipped, setOnboardingSkipped] = useState(false);
 
@@ -167,6 +167,15 @@ export const Welcome = () => {
       </p>
     </div>
   );
+
+  if (isCategoriesLoading && !onboardingSkipped) {
+    return (
+      <div className="space-y-4 sm:space-y-6">
+        {header}
+        <Loading />
+      </div>
+    );
+  }
 
   if (showOnboarding) {
     return (

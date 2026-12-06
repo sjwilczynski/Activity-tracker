@@ -16,5 +16,9 @@ export function useWelcomeData() {
     ...context.activitiesQuery,
     throwOnError: isAuthError,
   });
-  return { categories: categories.data, history };
+  return {
+    categories: categories.data,
+    isCategoriesLoading: categories.isLoading,
+    history,
+  };
 }
