@@ -43,9 +43,11 @@ async function write(
   steps: readonly WriteStep[]
 ): Promise<void> {
   const completed: WriteStep[] = [];
+  let current: WriteStep | undefined;
   let attempted: WriteStep | undefined;
   try {
     for (const step of steps) {
+      current = step;
       const token = await getAuthToken();
       attempted = step;
       const response = await apiFetch(async () => token, step.path, {
@@ -71,9 +73,13 @@ async function write(
     }
   } catch (error) {
     if (error instanceof WriteFailure) throw error;
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "Request failed";
     // An attempted write may have committed; a step awaiting auth never started.
     throw new WriteFailure(
-      error instanceof Error ? error.message : "Request failed",
+      `${current?.failureContext ?? ""}${message}`,
       affected(attempted ? [...completed, attempted] : completed),
       undefined,
       { cause: error }

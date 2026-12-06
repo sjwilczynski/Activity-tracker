@@ -30,16 +30,18 @@ export function fuzzyFilter(
   search: string,
   keywords?: string[]
 ): number {
-  if (search.length === 0) return 1;
+  const query = search.trim();
+  if (query.length === 0) return 1;
 
-  const baseScore = defaultFilter(value, search, keywords);
+  const baseScore = defaultFilter(value, query, keywords);
   if (baseScore > 0) return baseScore;
 
-  return typoToleranceScore(value, search);
+  return typoToleranceScore(value, query, keywords);
 }
 
 /**
- * Graded score for queries within the allowed edit distance, else 0.
+ * Graded score for queries within the allowed edit distance against `value` or
+ * any entry in `keywords`, else 0.
  *
  * The score sits in a low band (below ~0.15). cmdk's `defaultFilter` scores
  * contiguous substring matches at roughly 0.17 or higher, so keeping typo
@@ -47,12 +49,20 @@ export function fuzzyFilter(
  * above a typo. Within the band the score scales with match quality (fewer
  * edits → higher score), so the closest typo appears first.
  */
-function typoToleranceScore(value: string, search: string): number {
-  const srch = search.toLowerCase();
-  const maxErrors = srch.length < 3 ? 0 : srch.length < 6 ? 1 : 2;
+function typoToleranceScore(
+  value: string,
+  query: string,
+  keywords?: string[]
+): number {
+  const maxErrors = query.length < 3 ? 0 : query.length < 6 ? 1 : 2;
   if (maxErrors === 0) return 0;
 
-  const distance = minEditDistanceInSubstring(value.toLowerCase(), srch);
+  const srch = query.toLowerCase();
+  let distance = minEditDistanceInSubstring(value.toLowerCase(), srch);
+  for (const keyword of keywords ?? []) {
+    const candidate = minEditDistanceInSubstring(keyword.toLowerCase(), srch);
+    if (candidate < distance) distance = candidate;
+  }
   if (distance > maxErrors) return 0;
 
   // distance is always >= 1 here: a distance of 0 is an exact substring, which

@@ -148,7 +148,12 @@ describe("native mutation effects", () => {
           id: "sports",
           mode: "delete",
         })
-      ).rejects.toThrow("Response lost");
+      ).rejects.toMatchObject({
+        message:
+          lostStep === 2
+            ? "Activities deleted, but the category could not be deleted. Response lost"
+            : "Response lost",
+      });
       expect(fetch).toHaveBeenCalledTimes(lostStep);
       expectInvalidations(ctx.queryClient, [
         "activities",
@@ -198,8 +203,39 @@ describe("native mutation effects", () => {
         id: "sports",
         mode: "delete",
       })
-    ).rejects.toThrow("Signed out");
+    ).rejects.toMatchObject({
+      message:
+        "Activities deleted, but the category could not be deleted. Signed out",
+    });
     expect(fetch).toHaveBeenCalledTimes(1);
     expectInvalidations(ctx.queryClient, ["activities", "activitiesWithLimit"]);
+  });
+
+  it("falls back to a generic message with step context when a network error has no message", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(new Response(null, { status: 200 }))
+        .mockRejectedValueOnce(new Error(""))
+    );
+    const ctx = setup();
+    await expect(
+      new MutationObserver(
+        ctx.queryClient,
+        deleteCategoryMutationOptions(ctx)
+      ).mutate({
+        id: "sports",
+        mode: "delete",
+      })
+    ).rejects.toMatchObject({
+      message:
+        "Activities deleted, but the category could not be deleted. Request failed",
+    });
+    expectInvalidations(ctx.queryClient, [
+      "activities",
+      "activitiesWithLimit",
+      "categories",
+    ]);
   });
 });
