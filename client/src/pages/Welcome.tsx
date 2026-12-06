@@ -44,17 +44,9 @@ function isMoreRecent(
 }
 
 export function computeDashboardMetrics(
-  allData: ActivityRecordWithId[] | undefined,
+  allData: ActivityRecordWithId[],
   now: Date = new Date()
 ) {
-  if (!allData) {
-    return {
-      stats: null,
-      recentActivities: [] as ActivityRecordWithId[],
-      lastActivity: undefined as ActivityRecordWithId | undefined,
-    };
-  }
-
   const sevenDaysAgoMs = subDays(now, 7).getTime();
   const thirtyDaysAgoMs = subDays(now, 30).getTime();
 
@@ -105,14 +97,6 @@ export function computeDashboardMetrics(
 function buildStatCards(
   stats: ReturnType<typeof computeDashboardMetrics>["stats"]
 ) {
-  if (!stats) {
-    return [
-      { title: "Total Activities", value: "--", subtitle: "All time" },
-      { title: "Last 7 Days", value: "--", subtitle: "Active activities" },
-      { title: "Last 30 Days", value: "--", subtitle: "Active activities" },
-      { title: "Last Activity", value: "--", subtitle: "-" },
-    ];
-  }
   return [
     {
       title: "Total Activities",
@@ -138,69 +122,23 @@ function buildStatCards(
   ];
 }
 
-export const Welcome = () => {
-  const { user } = useAuth();
-  const { categories, isCategoriesLoading, history } = useWelcomeData();
-  const allData = history.data;
+function WelcomeBody() {
+  const { categories, activities } = useWelcomeData();
   const [onboardingSkipped, setOnboardingSkipped] = useState(false);
 
   const { stats, recentActivities, lastActivity } = useMemo(
-    () => computeDashboardMetrics(allData),
-    [allData]
+    () => computeDashboardMetrics(activities),
+    [activities]
   );
 
   const statCards = buildStatCards(stats);
 
-  const showOnboarding =
-    !onboardingSkipped && categories !== undefined && categories.length === 0;
-
-  const header = (
-    <div>
-      <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary tabular-nums">
-        {format(new Date(), "EEEE, MMM d")}
-      </p>
-      <h1 className="text-2xl sm:text-3xl font-bold heading-gradient mt-1">
-        Welcome{user?.displayName ? `, ${user.displayName}` : ""}
-      </h1>
-      <p className="text-muted-foreground mt-1">
-        Track your activities and stay healthy
-      </p>
-    </div>
-  );
-
-  if (isCategoriesLoading && !onboardingSkipped) {
-    return (
-      <div className="space-y-4 sm:space-y-6">
-        {header}
-        <Loading />
-      </div>
-    );
-  }
-
-  if (showOnboarding) {
-    return (
-      <div className="space-y-4 sm:space-y-6">
-        {header}
-        <Suspense fallback={<Loading />}>
-          <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />
-        </Suspense>
-      </div>
-    );
+  if (!onboardingSkipped && categories.length === 0) {
+    return <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />;
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
-      {header}
-
-      {history.isError && (
-        <div role="alert" className="text-sm text-destructive">
-          Activity statistics could not be loaded.{" "}
-          <button className="underline" onClick={() => void history.refetch()}>
-            Try again
-          </button>
-        </div>
-      )}
-
+    <>
       {/* Stat Cards */}
       <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
         {statCards.map((stat, i) => {
@@ -252,20 +190,12 @@ export const Welcome = () => {
           <CardHeader>
             <CardTitle>Log Activity</CardTitle>
             <CardDescription>Quickly log your latest activity</CardDescription>
-            {!history.isLoading && (
-              <CardAction>
-                <AddWithDetailsDialog lastActivity={lastActivity} />
-              </CardAction>
-            )}
+            <CardAction>
+              <AddWithDetailsDialog lastActivity={lastActivity} />
+            </CardAction>
           </CardHeader>
           <CardContent>
-            {history.isLoading ? (
-              <p className="text-sm text-muted-foreground text-center py-6">
-                Loading form...
-              </p>
-            ) : (
-              <AddActivityForm lastActivity={lastActivity} />
-            )}
+            <AddActivityForm lastActivity={lastActivity} />
           </CardContent>
         </Card>
 
@@ -276,11 +206,7 @@ export const Welcome = () => {
             <CardDescription>Your last 5 logged activities</CardDescription>
           </CardHeader>
           <CardContent>
-            {history.isLoading ? (
-              <p className="text-sm text-muted-foreground text-center py-6">
-                Loading recent activities...
-              </p>
-            ) : recentActivities.length === 0 ? (
+            {recentActivities.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">
                 No activities logged yet
               </p>
@@ -335,6 +261,29 @@ export const Welcome = () => {
           </CardContent>
         </Card>
       </div>
+    </>
+  );
+}
+
+export const Welcome = () => {
+  const { user } = useAuth();
+
+  return (
+    <div className="space-y-4 sm:space-y-6">
+      <div>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary tabular-nums">
+          {format(new Date(), "EEEE, MMM d")}
+        </p>
+        <h1 className="text-2xl sm:text-3xl font-bold heading-gradient mt-1">
+          Welcome{user?.displayName ? `, ${user.displayName}` : ""}
+        </h1>
+        <p className="text-muted-foreground mt-1">
+          Track your activities and stay healthy
+        </p>
+      </div>
+      <Suspense fallback={<Loading />}>
+        <WelcomeBody />
+      </Suspense>
     </div>
   );
 };
