@@ -179,7 +179,8 @@ describe("typed production mutations", () => {
         targetCategoryId: "wellness",
       })
     ).rejects.toMatchObject({
-      message: "Offline",
+      message:
+        "Activities reassigned, but the category could not be deleted. Offline",
       cause: networkError,
     });
     expect(ctx.queryClient.getQueryState(["categories"])?.isInvalidated).toBe(
