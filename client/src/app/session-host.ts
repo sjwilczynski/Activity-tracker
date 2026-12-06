@@ -50,20 +50,6 @@ function findRouteBranch(
   return current === targetPath ? [node] : null;
 }
 
-function schedulePreload(task: () => void): () => void {
-  if (typeof requestAnimationFrame !== "function") {
-    const timer = setTimeout(task, 0);
-    return () => clearTimeout(timer);
-  }
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const frame = requestAnimationFrame(() => {
-    timer = setTimeout(task, 0);
-  });
-  return () => {
-    cancelAnimationFrame(frame);
-    if (timer !== undefined) clearTimeout(timer);
-  };
-}
 function invokePreload(route: RouteNode): Promise<void> {
   try {
     return Promise.resolve(route.options?.component?.preload?.());
@@ -149,14 +135,9 @@ export function createSessionHost(auth: AuthAdapter, history?: RouterHistory) {
     },
     start() {
       activeHistory = history ?? createBrowserHistory();
+      preloadRouteComponents(activeHistory.location.pathname);
       let active = true;
       let ready = false;
-      // Yield past initial paint so HydrateFallback FCP and Firebase's
-      // accounts:lookup dispatch are not delayed by eager chunk evaluation.
-      const cancelPreload = schedulePreload(() => {
-        if (!active || ready) return;
-        preloadRouteComponents(activeHistory!.location.pathname);
-      });
       const unsubscribe = auth.onAuthStateChanged(() => {
         if (active && ready) update();
       });
@@ -164,12 +145,10 @@ export function createSessionHost(auth: AuthAdapter, history?: RouterHistory) {
         () => {
           if (!active) return;
           ready = true;
-          cancelPreload();
           update();
         },
         (error: unknown) => {
           if (!active) return;
-          cancelPreload();
           snapshot = {
             ...snapshot,
             error:
@@ -182,7 +161,6 @@ export function createSessionHost(auth: AuthAdapter, history?: RouterHistory) {
       );
       return () => {
         active = false;
-        cancelPreload();
         unsubscribe();
         retire();
         if (!history) activeHistory?.destroy();
