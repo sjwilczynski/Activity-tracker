@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { lightFormat } from "date-fns";
 import type { ActivityRecordServer } from "../../../data";
 import { useAddActivities } from "../../../data/mutations";
 import type { ActivityFormValues } from "../schemas";
@@ -10,7 +10,7 @@ export const useAddActivityFormSubmit = () => {
   const onSubmit = (values: ActivityFormValues) => {
     if (isPending) return;
     const activityRecord: ActivityRecordServer = {
-      date: format(values.date, "yyyy-MM-dd"),
+      date: lightFormat(values.date, "yyyy-MM-dd"),
       name: values.category.name,
       categoryId: values.category.categoryId,
     };

@@ -13,6 +13,19 @@ const preferences = {
  * Uses the same mock data as Storybook MSW handlers.
  */
 export async function mockApi(page: Page) {
+  await page.route("**/api/bootstrap*", (route) => {
+    if (route.request().method() === "GET") {
+      return route.fulfill({
+        json: {
+          activities: mockActivities,
+          categories: mockCategories,
+          preferences,
+        },
+      });
+    }
+    return route.fulfill({ status: 405 });
+  });
+
   await page.route("**/api/activities*", (route) => {
     if (route.request().method() === "GET") {
       const url = new URL(route.request().url());

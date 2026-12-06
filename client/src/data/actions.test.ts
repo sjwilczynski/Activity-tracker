@@ -11,12 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 function context() {
   const queryClient = new QueryClient();
-  for (const key of [
-    "activities",
-    "activitiesWithLimit",
-    "categories",
-    "preferences",
-  ]) {
+  for (const key of ["activities", "categories", "preferences"]) {
     queryClient.setQueryData([key], []);
   }
   return { queryClient, getAuthToken: async () => "token" };
@@ -47,12 +42,7 @@ describe("typed production mutations", () => {
       expect(mutation.getCurrentResult().isError).toBe(true);
       expect(fetch).not.toHaveBeenCalled();
       expect(ctx.getAuthToken).not.toHaveBeenCalled();
-      for (const key of [
-        "activities",
-        "activitiesWithLimit",
-        "categories",
-        "preferences",
-      ]) {
+      for (const key of ["activities", "categories", "preferences"]) {
         expect(ctx.queryClient.getQueryState([key])?.isInvalidated).toBe(false);
       }
       ctx.queryClient.clear();
@@ -213,12 +203,7 @@ describe("typed production mutations", () => {
             : "Request failed (status: 500)"
         );
       expect(fetch).toHaveBeenCalledTimes(1);
-      for (const key of [
-        "activities",
-        "activitiesWithLimit",
-        "categories",
-        "preferences",
-      ]) {
+      for (const key of ["activities", "categories", "preferences"]) {
         expect(ctx.queryClient.getQueryState([key])?.isInvalidated).toBe(true);
       }
       ctx.queryClient.clear();

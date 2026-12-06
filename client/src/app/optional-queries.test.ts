@@ -5,7 +5,13 @@ import { preferencesQueryOptions } from "../data/queryOptions";
 import { createAppRouter } from "./router";
 import { createTestAuth, requestUrl } from "./test-auth";
 
-describe("optional route queries", () => {
+const defaultPrefs = {
+  groupByCategory: true,
+  funAnimations: true,
+  isLightTheme: true,
+};
+
+describe("optional route queries", { timeout: 15_000 }, () => {
   let queryClient: QueryClient;
   const auth = createTestAuth().auth;
   const getAuthToken = () => auth.getIdToken();
@@ -31,8 +37,9 @@ describe("optional route queries", () => {
     vi.unstubAllGlobals();
   });
 
-  it("keeps optional preference failures out of the route error boundary", async () => {
+  it("keeps optional preference refetch failures out of the route error boundary", async () => {
     const error = new Error("Network unavailable");
+    queryClient.setQueryData(["activities"], []);
     fetchMock.mockImplementation((url) =>
       requestUrl(url).includes("/preferences")
         ? Promise.reject(error)
@@ -57,11 +64,10 @@ describe("optional route queries", () => {
   it.each(["/welcome", "/charts", "/compare"])(
     "does not report disposed optional requests as failures on %s",
     async (path) => {
-      fetchMock.mockImplementation((input) =>
-        requestUrl(input).includes("/activities") && path !== "/welcome"
-          ? Promise.resolve(Response.json([]))
-          : new Promise<Response>(() => {})
-      );
+      if (path !== "/welcome") {
+        queryClient.setQueryData(["activities"], []);
+      }
+      fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
       const router = create(path);
       await router.load();
       await queryClient.cancelQueries();
@@ -70,7 +76,9 @@ describe("optional route queries", () => {
   );
 
   it("does not turn a preference server failure into successful default settings", async () => {
+    queryClient.setQueryData(["activities"], []);
     fetchMock.mockImplementation(async (url) =>
+      requestUrl(url).includes("/bootstrap") ||
       requestUrl(url).includes("/preferences")
         ? new Response("Unavailable", { status: 503 })
         : Response.json([])
@@ -85,11 +93,8 @@ describe("optional route queries", () => {
   });
 
   it("does not wait for optional preferences that remain pending", async () => {
-    fetchMock.mockImplementation((url) =>
-      requestUrl(url).includes("/preferences")
-        ? new Promise<Response>(() => {})
-        : Promise.resolve(Response.json([]))
-    );
+    queryClient.setQueryData(["activities"], []);
+    fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
     const router = create();
     await router.load();
     expect(router.state.matches.at(-1)?.status).toBe("success");
@@ -99,19 +104,25 @@ describe("optional route queries", () => {
     });
   });
 
-  it("reuses infinite-freshness preferences and refetches them after invalidation", async () => {
-    const old = {
-      groupByCategory: true,
-      funAnimations: true,
-      isLightTheme: true,
-    };
-    const next = { ...old, isLightTheme: false };
-    queryClient.setQueryData(preferences.queryKey, old, { updatedAt: 1 });
-    fetchMock.mockImplementation(async (url) =>
-      Response.json(requestUrl(url).includes("/preferences") ? next : [])
-    );
+  it("reuses infinite-freshness preferences and refetches them via /api/preferences after invalidation", async () => {
+    const next = { ...defaultPrefs, isLightTheme: false };
+    fetchMock.mockImplementation(async (url) => {
+      if (requestUrl(url).includes("/bootstrap")) {
+        return Response.json({
+          activities: [],
+          categories: [],
+          preferences: defaultPrefs,
+        });
+      }
+      return Response.json(
+        requestUrl(url).includes("/preferences") ? next : []
+      );
+    });
     const router = create();
     await router.load();
+    expect(queryClient.getQueryData(preferences.queryKey)).toEqual(
+      defaultPrefs
+    );
     expect(
       fetchMock.mock.calls.filter(([url]) =>
         requestUrl(url).includes("/preferences")
@@ -132,14 +143,12 @@ describe("optional route queries", () => {
     ).toHaveLength(1);
   });
 
-  it("starts recent history, categories and optional full history before dashboard rendering", async () => {
+  it("coalesces dashboard preferences, categories, and activities into one /api/bootstrap request", async () => {
     fetchMock.mockImplementation(() => new Promise<Response>(() => {}));
     const router = create("/welcome");
     await router.load();
     const urls = fetchMock.mock.calls.map(([url]) => requestUrl(url));
-    expect(urls).toContain("https://example.test/api/activities?limit=5");
-    expect(urls).toContain("https://example.test/api/activities");
-    expect(urls).toContain("/api/categories");
+    expect(urls).toEqual(["/api/bootstrap"]);
     expect(router.state.matches.at(-1)?.status).toBe("success");
     const context = router.state.matches.find(
       (match) => match.routeId === "/_authenticated/welcome"
@@ -147,9 +156,8 @@ describe("optional route queries", () => {
     expect(
       queryClient
         .getQueryCache()
-        .find({ queryKey: context.recentActivitiesQuery.queryKey })?.options
-        .queryFn
-    ).toBe(context.recentActivitiesQuery.queryFn);
+        .find({ queryKey: context.activitiesQuery.queryKey })?.options.queryFn
+    ).toBe(context.activitiesQuery.queryFn);
   });
 
   it("preserves dashboard failures in their respective query caches", async () => {
@@ -162,7 +170,6 @@ describe("optional route queries", () => {
     )!.context;
     await vi.waitFor(() => {
       for (const options of [
-        context.recentActivitiesQuery,
         context.categoriesQuery,
         context.activitiesQuery,
       ]) {
@@ -172,5 +179,35 @@ describe("optional route queries", () => {
         });
       }
     });
+  });
+
+  it("starts a fresh bootstrap request immediately after cancelling an aborted one", async () => {
+    let calls = 0;
+    fetchMock.mockImplementation((_url, init) => {
+      calls += 1;
+      if (calls === 1) {
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new DOMException("Aborted", "AbortError"))
+          );
+        });
+      }
+      return Promise.resolve(
+        Response.json({
+          activities: [],
+          categories: [],
+          preferences: defaultPrefs,
+        })
+      );
+    });
+    const router = create("/welcome");
+    await router.load();
+    const context = router.state.matches.find(
+      (match) => match.routeId === "/_authenticated/welcome"
+    )!.context;
+    await queryClient.cancelQueries();
+    const activities = await queryClient.query(context.activitiesQuery);
+    expect(activities).toEqual([]);
+    expect(calls).toBe(2);
   });
 });

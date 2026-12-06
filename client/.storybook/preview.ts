@@ -5,7 +5,7 @@ import { mswLoader } from "msw-storybook-addon/csf3";
 import { setupWorker } from "msw/browser";
 import { toast } from "sonner";
 import { configure } from "storybook/test";
-import { z } from "zod";
+import * as z from "zod/mini";
 import "../src/app/globals.css";
 import { authActions } from "../src/mocks/auth";
 import { REFERENCE_DATE } from "../src/mocks/data/activities";

@@ -1,34 +1,38 @@
 import { Upload } from "lucide-react";
-import { FileUploadForm } from "./forms/FileUploadForm";
+import { lazy, Suspense, useState } from "react";
 import { Button } from "./ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "./ui/dialog";
+import { Dialog, DialogTrigger } from "./ui/dialog";
+
+const loadUploadDialog = () => import("./UploadDialogContent");
+const UploadDialogContent = lazy(() =>
+  loadUploadDialog().then((m) => ({ default: m.UploadDialogContent }))
+);
 
 export const UploadButton = () => {
+  const [hasOpened, setHasOpened] = useState(false);
+
   return (
-    <Dialog>
+    <Dialog
+      onOpenChange={(open) => {
+        if (open) setHasOpened(true);
+      }}
+    >
       <DialogTrigger asChild>
-        <Button variant="outline" className="flex-1 sm:flex-none">
+        <Button
+          variant="outline"
+          className="flex-1 sm:flex-none"
+          onPointerEnter={() => void loadUploadDialog()}
+          onFocus={() => void loadUploadDialog()}
+        >
           <Upload className="size-4 sm:mr-2" />
           <span className="hidden sm:inline">Upload</span>
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Import Data</DialogTitle>
-          <DialogDescription>
-            Select a JSON file containing activities, categories, and optionally
-            preferences
-          </DialogDescription>
-        </DialogHeader>
-        <FileUploadForm />
-      </DialogContent>
+      {hasOpened && (
+        <Suspense fallback={null}>
+          <UploadDialogContent />
+        </Suspense>
+      )}
     </Dialog>
   );
 };

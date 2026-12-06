@@ -11,7 +11,7 @@ const category = {
   active: true,
   activityNames: [],
 };
-const activities = ["activities", "activitiesWithLimit"];
+const activities = ["activities"];
 const categories = [...activities, "categories"];
 type Context = {
   queryClient: QueryClient;

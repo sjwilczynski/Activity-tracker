@@ -33,30 +33,27 @@ function setup() {
 }
 
 describe("native mutation lifecycle", () => {
-  it("marks inactive limited histories stale without fetching until observed", async () => {
+  it("marks inactive activity history stale without fetching until observed", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response(null, { status: 200 }))
     );
     const { client, mutation } = setup();
-    client.setQueryData(["activitiesWithLimit", 5], []);
-    client.setQueryData(["activitiesWithLimit", 20], []);
+    client.setQueryData(["activities"], []);
     const read = vi.fn(async () => []);
     const query = new QueryObserver(client, {
-      queryKey: ["activitiesWithLimit", 20],
+      queryKey: ["activities"],
       queryFn: read,
     });
     await mutation.mutate(records);
     expect(read).not.toHaveBeenCalled();
-    expect(
-      client.getQueryState(["activitiesWithLimit", 5])?.isInvalidated
-    ).toBe(true);
+    expect(client.getQueryState(["activities"])?.isInvalidated).toBe(true);
     const stop = query.subscribe(() => {});
     try {
-      await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(1));
-      expect(
-        client.getQueryState(["activitiesWithLimit", 5])?.isInvalidated
-      ).toBe(true);
+      await vi.waitFor(() => {
+        expect(read).toHaveBeenCalledTimes(1);
+        expect(client.getQueryState(["activities"])?.isInvalidated).toBe(false);
+      });
     } finally {
       stop();
       client.clear();

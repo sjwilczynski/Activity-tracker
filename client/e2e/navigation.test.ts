@@ -118,6 +118,9 @@ test.describe("Full app navigation", () => {
   test("session-expired recovery signs out before returning to the login form", async ({
     page,
   }) => {
+    await page.route("**/api/bootstrap*", (route) =>
+      route.fulfill({ status: 401 })
+    );
     await page.route("**/api/activities*", (route) =>
       route.fulfill({ status: 401 })
     );
@@ -130,6 +133,21 @@ test.describe("Full app navigation", () => {
     expect(new URL(page.url()).searchParams.get("returnTo")).toBe(
       "/activity-list?startDate=2024-01-01"
     );
+  });
+
+  test("session-expired recovery works on the dashboard too", async ({
+    page,
+  }) => {
+    await page.route("**/api/bootstrap*", (route) =>
+      route.fulfill({ status: 401 })
+    );
+    await page.goto("/welcome");
+    await expect(
+      page.getByRole("heading", { name: "Session Expired" })
+    ).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Sign In", exact: true })
+    ).toBeVisible();
   });
 
   test("guards a signed-out deep link and restores its search after login", async ({

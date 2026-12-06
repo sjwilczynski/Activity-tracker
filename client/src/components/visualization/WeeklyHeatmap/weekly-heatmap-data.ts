@@ -36,6 +36,12 @@ export type BuildWeeklyHeatmapOptions = {
 
 /** ISO 8601 weeks start on Monday. */
 const WEEK_OPTIONS = { weekStartsOn: 1 } as const;
+const DAY_MS = 86_400_000;
+
+/** DST-free integer day number for a local calendar date. */
+function localDayNumber(date: Date): number {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / DAY_MS;
+}
 
 /** Bucket an activity count into one of five shade levels. */
 export function getLevel(count: number): HeatmapLevel {
@@ -46,17 +52,12 @@ export function getLevel(count: number): HeatmapLevel {
   return 4;
 }
 
-/** Stable per-week key derived from the local Monday week-start. */
-function weekKey(date: Date): string {
-  return format(startOfWeek(date, WEEK_OPTIONS), "yyyy-MM-dd");
-}
-
 /**
  * Aggregate activities into exactly `weeks` contiguous weekly buckets ending at
  * the week containing `endDate`. Empty weeks are present with count 0 / level 0.
  *
- * Weeks are keyed by their LOCAL Monday week-start; ISO week/year and week-end
- * are derived for DISPLAY only.
+ * Weeks are keyed by their LOCAL Monday week-start using DST-free calendar day
+ * math; ISO week/year and week-end are derived for DISPLAY only.
  */
 export function buildWeeklyHeatmap(
   activities: ReadonlyArray<HeatmapActivity>,
@@ -65,19 +66,23 @@ export function buildWeeklyHeatmap(
   const { endDate = new Date(), weeks = 52, includeInactive = false } = options;
 
   const lastWeekStart = startOfWeek(endDate, WEEK_OPTIONS);
+  const firstWeekStart = addWeeks(lastWeekStart, -(weeks - 1));
+  const firstDay = localDayNumber(firstWeekStart);
 
-  const counts = new Map<string, number>();
-  for (const activity of activities) {
+  const counts = new Int32Array(weeks);
+  for (let i = 0; i < activities.length; i++) {
+    const activity = activities[i];
     if (!includeInactive && !activity.active) continue;
-    const key = weekKey(activity.date);
-    counts.set(key, (counts.get(key) ?? 0) + 1);
+    const dayDiff = localDayNumber(activity.date) - firstDay;
+    if (dayDiff < 0) continue;
+    const index = Math.floor(dayDiff / 7);
+    if (index < weeks) counts[index]++;
   }
 
   const buckets: WeeklyBucket[] = [];
-  for (let i = weeks - 1; i >= 0; i--) {
-    const weekStart = addWeeks(lastWeekStart, -i);
-    const key = format(weekStart, "yyyy-MM-dd");
-    const count = counts.get(key) ?? 0;
+  for (let i = 0; i < weeks; i++) {
+    const weekStart = addWeeks(firstWeekStart, i);
+    const count = counts[i];
     buckets.push({
       weekStart,
       weekEnd: endOfWeek(weekStart, WEEK_OPTIONS),

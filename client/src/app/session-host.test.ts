@@ -9,7 +9,19 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
   beforeEach(() => {
     vi.stubGlobal("window", { location: { origin: "https://example.test" } });
     vi.stubGlobal("fetch", fetchMock);
-    fetchMock.mockReset().mockImplementation(async () => Response.json([]));
+    fetchMock.mockReset().mockImplementation(async (input) =>
+      requestUrl(input).includes("/bootstrap")
+        ? Response.json({
+            activities: [],
+            categories: [],
+            preferences: {
+              groupByCategory: true,
+              funAnimations: true,
+              isLightTheme: true,
+            },
+          })
+        : Response.json([])
+    );
   });
   afterEach(() => {
     stops.splice(0).forEach((stop) => stop());
@@ -29,7 +41,7 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
     await host.getSnapshot().runtime!.router.load();
     expect(
       fetchMock.mock.calls.filter(([url]) =>
-        requestUrl(url).includes("/activities")
+        requestUrl(url).includes("/bootstrap")
       )
     ).toHaveLength(1);
   });

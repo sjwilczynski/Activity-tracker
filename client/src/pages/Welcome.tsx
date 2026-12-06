@@ -1,12 +1,12 @@
 import { Link } from "@tanstack/react-router";
 import { format, subDays } from "date-fns";
 import { Activity, Calendar, CalendarDays, Clock } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useAuth } from "../auth";
 import { AddActivityForm } from "../components/forms/AddActivityForm/AddActivityForm";
 import { AddWithDetailsDialog } from "../components/forms/AddActivityForm/AddWithDetailsDialog";
 import { IntensityBadge } from "../components/IntensityBadge";
-import { OnboardingCard } from "../components/OnboardingCard";
+import { Loading } from "../components/states/Loading";
 import {
   Card,
   CardAction,
@@ -16,9 +16,15 @@ import {
   CardTitle,
 } from "../components/ui/card";
 import { WeeklyHeatmapCard } from "../components/visualization/WeeklyHeatmap";
-import { sortDescendingByDate, type ActivityRecordWithId } from "../data";
+import type { ActivityRecordWithId } from "../data";
 import { getActivityColor } from "../utils/colors";
 import { useWelcomeData } from "./useWelcomeData";
+
+const OnboardingCard = lazy(() =>
+  import("../components/OnboardingCard").then((m) => ({
+    default: m.OnboardingCard,
+  }))
+);
 
 const STAT_ICONS = [
   { icon: Activity, colorVar: "var(--color-chart-2)" },
@@ -27,24 +33,78 @@ const STAT_ICONS = [
   { icon: Clock, colorVar: "var(--color-chart-5)" },
 ] as const;
 
-function useStats(allData: ActivityRecordWithId[] | undefined) {
-  if (!allData) {
-    return null;
-  }
-  const now = new Date();
-  const sevenDaysAgo = subDays(now, 7);
-  const thirtyDaysAgo = subDays(now, 30);
-  const active = allData.filter((a) => a.active);
-  const sorted = sortDescendingByDate([...active]);
-  const total = allData.length;
-  const lastWeek = active.filter((a) => a.date >= sevenDaysAgo).length;
-  const lastMonth = active.filter((a) => a.date >= thirtyDaysAgo).length;
-  const last = sorted[0];
-  return { total, lastWeek, lastMonth, last };
+const RECENT_LIMIT = 5;
+
+function isMoreRecent(
+  candidate: ActivityRecordWithId,
+  existing: ActivityRecordWithId
+): boolean {
+  const diff = candidate.date.getTime() - existing.date.getTime();
+  return diff !== 0 ? diff > 0 : candidate.id > existing.id;
 }
 
-function useStatCards(allData: ActivityRecordWithId[] | undefined) {
-  const stats = useStats(allData);
+export function computeDashboardMetrics(
+  allData: ActivityRecordWithId[] | undefined,
+  now: Date = new Date()
+) {
+  if (!allData) {
+    return {
+      stats: null,
+      recentActivities: [] as ActivityRecordWithId[],
+      lastActivity: undefined as ActivityRecordWithId | undefined,
+    };
+  }
+
+  const sevenDaysAgoMs = subDays(now, 7).getTime();
+  const thirtyDaysAgoMs = subDays(now, 30).getTime();
+
+  let lastWeek = 0;
+  let lastMonth = 0;
+  let lastActive: ActivityRecordWithId | undefined;
+  const recent: ActivityRecordWithId[] = [];
+
+  for (let i = 0; i < allData.length; i++) {
+    const entry = allData[i];
+    const ms = entry.date.getTime();
+
+    if (entry.active) {
+      if (ms >= sevenDaysAgoMs) lastWeek++;
+      if (ms >= thirtyDaysAgoMs) lastMonth++;
+      if (!lastActive || isMoreRecent(entry, lastActive)) {
+        lastActive = entry;
+      }
+    }
+
+    // Keep top 5 most recent entries (breaking same-day ties by newest key)
+    // without copying or sorting the entire array.
+    if (
+      recent.length < RECENT_LIMIT ||
+      isMoreRecent(entry, recent[recent.length - 1])
+    ) {
+      let insertAt = recent.length;
+      while (insertAt > 0 && isMoreRecent(entry, recent[insertAt - 1])) {
+        insertAt--;
+      }
+      recent.splice(insertAt, 0, entry);
+      if (recent.length > RECENT_LIMIT) recent.pop();
+    }
+  }
+
+  return {
+    stats: {
+      total: allData.length,
+      lastWeek,
+      lastMonth,
+      last: lastActive,
+    },
+    recentActivities: recent,
+    lastActivity: recent[0],
+  };
+}
+
+function buildStatCards(
+  stats: ReturnType<typeof computeDashboardMetrics>["stats"]
+) {
   if (!stats) {
     return [
       { title: "Total Activities", value: "--", subtitle: "All time" },
@@ -80,21 +140,16 @@ function useStatCards(allData: ActivityRecordWithId[] | undefined) {
 
 export const Welcome = () => {
   const { user } = useAuth();
-  const {
-    recentActivities: limitedData,
-    categories,
-    history,
-  } = useWelcomeData();
+  const { categories, history } = useWelcomeData();
   const allData = history.data;
   const [onboardingSkipped, setOnboardingSkipped] = useState(false);
-  const lastActivity = limitedData
-    ? sortDescendingByDate([...limitedData])[0]
-    : undefined;
-  const recentActivities = limitedData
-    ? sortDescendingByDate([...limitedData]).slice(0, 5)
-    : [];
 
-  const statCards = useStatCards(allData);
+  const { stats, recentActivities, lastActivity } = useMemo(
+    () => computeDashboardMetrics(allData),
+    [allData]
+  );
+
+  const statCards = buildStatCards(stats);
 
   const showOnboarding =
     !onboardingSkipped && categories !== undefined && categories.length === 0;
@@ -117,7 +172,9 @@ export const Welcome = () => {
     return (
       <div className="space-y-4 sm:space-y-6">
         {header}
-        <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />
+        <Suspense fallback={<Loading />}>
+          <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />
+        </Suspense>
       </div>
     );
   }
@@ -186,12 +243,20 @@ export const Welcome = () => {
           <CardHeader>
             <CardTitle>Log Activity</CardTitle>
             <CardDescription>Quickly log your latest activity</CardDescription>
-            <CardAction>
-              <AddWithDetailsDialog lastActivity={lastActivity} />
-            </CardAction>
+            {!history.isLoading && (
+              <CardAction>
+                <AddWithDetailsDialog lastActivity={lastActivity} />
+              </CardAction>
+            )}
           </CardHeader>
           <CardContent>
-            <AddActivityForm lastActivity={lastActivity} />
+            {history.isLoading ? (
+              <p className="text-sm text-muted-foreground text-center py-6">
+                Loading form...
+              </p>
+            ) : (
+              <AddActivityForm lastActivity={lastActivity} />
+            )}
           </CardContent>
         </Card>
 
@@ -202,7 +267,11 @@ export const Welcome = () => {
             <CardDescription>Your last 5 logged activities</CardDescription>
           </CardHeader>
           <CardContent>
-            {recentActivities.length === 0 ? (
+            {history.isLoading ? (
+              <p className="text-sm text-muted-foreground text-center py-6">
+                Loading recent activities...
+              </p>
+            ) : recentActivities.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">
                 No activities logged yet
               </p>

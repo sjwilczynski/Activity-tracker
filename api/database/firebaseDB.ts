@@ -77,17 +77,17 @@ export const firebaseDB: Database = {
       .ref(activityDocument(userId))
       .orderByChild("date");
 
-    const limitedActivitiesQuery = await (
-      limit ? activitiesQuery.limitToLast(limit) : activitiesQuery
-    ).once("value");
+    const [limitedActivitiesSnapshot, categoriesSnapshot] = await Promise.all([
+      (limit ? activitiesQuery.limitToLast(limit) : activitiesQuery).once(
+        "value"
+      ),
+      database.ref(categoryDocument(userId)).once("value"),
+    ]);
 
-    const rawActivities = limitedActivitiesQuery.val() as ActivityMap | null;
+    const rawActivities = limitedActivitiesSnapshot.val() as ActivityMap | null;
     if (!rawActivities) return null;
 
-    const categories = await database
-      .ref(categoryDocument(userId))
-      .once("value");
-    const categoryMap = categories.val() as CategoryMap | null;
+    const categoryMap = categoriesSnapshot.val() as CategoryMap | null;
 
     return enrichActivities(rawActivities, categoryMap);
   },

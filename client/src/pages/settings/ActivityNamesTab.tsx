@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useMemo } from "react";
 import {
   Card,
   CardContent,
@@ -15,6 +16,7 @@ import {
   TableRow,
 } from "../../components/ui/table";
 import type { ActivityRecordWithId, Category } from "../../data";
+import { useIsMobile } from "../../hooks/use-mobile";
 import { AddActivityNameButton } from "./AddActivityNameButton";
 import { CategorySelect } from "./CategorySelect";
 import { EditActivityNameButton } from "./EditActivityNameButton";
@@ -33,7 +35,9 @@ export function ActivityNamesTab({
   activities: ActivityRecordWithId[];
   categories: Category[];
 }) {
-  const activityNames: ActivityNameInfo[] = (() => {
+  const isMobile = useIsMobile();
+
+  const activityNames: ActivityNameInfo[] = useMemo(() => {
     const nameMap = new Map<string, { count: number; categoryId: string }>();
     for (const activity of activities) {
       const existing = nameMap.get(activity.name);
@@ -54,7 +58,7 @@ export function ActivityNamesTab({
         categoryId: categoryId || undefined,
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
-  })();
+  }, [activities]);
 
   return (
     <Card>
@@ -85,45 +89,42 @@ export function ActivityNamesTab({
               to get started
             </p>
           </div>
+        ) : isMobile ? (
+          <div className="space-y-2">
+            {activityNames.map(({ name, count, categoryId }) => (
+              <ActivityNameCard
+                key={name}
+                name={name}
+                count={count}
+                categoryId={categoryId}
+                categories={categories}
+              />
+            ))}
+          </div>
         ) : (
-          <>
-            {/* Desktop table */}
-            <div className="hidden sm:block rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Activity Name</TableHead>
-                    <TableHead>Count</TableHead>
-                    <TableHead>Category</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {activityNames.map(({ name, count, categoryId }) => (
-                    <ActivityNameRow
-                      key={name}
-                      name={name}
-                      count={count}
-                      categoryId={categoryId}
-                      categories={categories}
-                    />
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            {/* Mobile cards */}
-            <div className="sm:hidden space-y-2">
-              {activityNames.map(({ name, count, categoryId }) => (
-                <ActivityNameCard
-                  key={name}
-                  name={name}
-                  count={count}
-                  categoryId={categoryId}
-                  categories={categories}
-                />
-              ))}
-            </div>
-          </>
+          <div className="rounded-md border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Activity Name</TableHead>
+                  <TableHead>Count</TableHead>
+                  <TableHead>Category</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {activityNames.map(({ name, count, categoryId }) => (
+                  <ActivityNameRow
+                    key={name}
+                    name={name}
+                    count={count}
+                    categoryId={categoryId}
+                    categories={categories}
+                  />
+                ))}
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CardContent>
     </Card>

@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { lightFormat } from "date-fns";
 import type { ActivityRecordServer, Intensity } from "../../../data";
 import { useEditActivity } from "../../../data/mutations";
 import type { DetailedActivityFormValues } from "../../forms/schemas";
@@ -10,7 +10,7 @@ export const useEditActivityFormSubmit = (id: string) => {
   const onSubmit = (values: DetailedActivityFormValues) => {
     if (isPending) return;
     const activityRecord: ActivityRecordServer = {
-      date: format(values.date, "yyyy-MM-dd"),
+      date: lightFormat(values.date, "yyyy-MM-dd"),
       name: values.category.name,
       categoryId: values.category.categoryId,
     };

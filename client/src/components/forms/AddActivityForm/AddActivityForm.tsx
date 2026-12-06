@@ -75,6 +75,15 @@ export function AddActivityForm({ lastActivity }: Props) {
     },
   });
 
+  // Sync suggested next date once activities load if the user has not started editing.
+  useEffect(() => {
+    if (!lastActivity || form.state.isDirty) return;
+    form.reset({
+      date: addDays(lastActivity.date, 1),
+      category: emptyCategory,
+    });
+  }, [lastActivity, form]);
+
   const submitCount = useFormResetOnSuccess(
     form.reset,
     form.setFieldValue,

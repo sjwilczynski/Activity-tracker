@@ -26,7 +26,7 @@ export const MobileActivityCard = ({
   return (
     <div
       className={cn(
-        "md:hidden rounded-lg border p-4 space-y-3 transition-all duration-500",
+        "rounded-lg border p-4 space-y-3 transition-all duration-500",
         isDeleting
           ? "opacity-0 scale-95 pointer-events-none"
           : !record.active && "opacity-75"
