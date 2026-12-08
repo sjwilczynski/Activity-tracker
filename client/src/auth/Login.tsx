@@ -20,6 +20,8 @@ const firebaseErrorMessages: Record<string, string> = {
   "auth/invalid-email": "Please enter a valid email address.",
   "auth/too-many-requests": "Too many failed attempts. Please try again later.",
   "auth/invalid-credential": "Invalid email or password.",
+  "auth/popup-blocked":
+    "Sign-in popup was blocked by your browser. Please click Sign in with Google again.",
 };
 
 const getFirebaseErrorMessage = (error: unknown): string => {

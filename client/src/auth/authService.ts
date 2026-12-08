@@ -1,13 +1,17 @@
 import { initializeApp } from "firebase/app";
 import {
   type User as FirebaseUser,
-  getAuth,
-  onAuthStateChanged,
-  signOut,
-  GoogleAuthProvider,
+  browserLocalPersistence,
+  browserPopupRedirectResolver,
+  browserSessionPersistence,
   createUserWithEmailAndPassword,
+  GoogleAuthProvider,
+  indexedDBLocalPersistence,
+  initializeAuth,
+  onAuthStateChanged,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signOut,
 } from "firebase/auth";
 import type { User } from "./AuthContext";
 import config from "./firebaseConfig.json";
@@ -18,7 +22,16 @@ const app = initializeApp(config);
 type AuthStateCallback = (user: User | null) => void;
 
 class AuthService implements AuthAdapter {
-  private auth = getAuth(app);
+  // Omit popupRedirectResolver during startup so mobile and Safari browsers do
+  // not block waitForAuth() by preloading apis.google.com and __/auth/iframe.
+  // Pass browserPopupRedirectResolver directly to signInWithPopup() on demand.
+  private auth = initializeAuth(app, {
+    persistence: [
+      indexedDBLocalPersistence,
+      browserLocalPersistence,
+      browserSessionPersistence,
+    ],
+  });
   private currentUser: FirebaseUser | null = null;
   private authInitialized = false;
   private authInitPromise: Promise<void>;
@@ -71,7 +84,11 @@ class AuthService implements AuthAdapter {
   }
 
   async signInWithGoogle(): Promise<void> {
-    await signInWithPopup(this.auth, new GoogleAuthProvider());
+    await signInWithPopup(
+      this.auth,
+      new GoogleAuthProvider(),
+      browserPopupRedirectResolver
+    );
   }
 
   async signInWithEmail(email: string, password: string): Promise<void> {
