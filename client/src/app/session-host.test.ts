@@ -1,5 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Route as AuthenticatedRoute } from "./routes/_authenticated";
 import { createSessionHost } from "./session-host";
 import { createTestAuth, requestUrl, testUser } from "./test-auth";
 
@@ -26,6 +27,30 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
   afterEach(() => {
     stops.splice(0).forEach((stop) => stop());
     vi.unstubAllGlobals();
+  });
+  it("still initializes auth if an initial route chunk preload fails", async () => {
+    const shell = AuthenticatedRoute.options.component;
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    AuthenticatedRoute.options.component = Object.assign(() => null, {
+      preload: vi.fn(async () => {
+        throw new Error("Chunk preload failed");
+      }),
+    });
+    try {
+      const { auth, setUser } = createTestAuth(null, true);
+      const host = createSessionHost(
+        { ...auth, hasSessionHint: () => true },
+        createMemoryHistory({ initialEntries: ["/welcome"] })
+      );
+      stops.push(host.start());
+      await vi.waitFor(() => expect(errorSpy).toHaveBeenCalled());
+      expect(host.getSnapshot().error).toBeNull();
+      setUser(testUser);
+      await vi.waitFor(() => expect(host.getSnapshot().runtime).not.toBeNull());
+    } finally {
+      AuthenticatedRoute.options.component = shell;
+      errorSpy.mockRestore();
+    }
   });
   it("does not create private queries before delayed auth initialization", async () => {
     const { auth, setUser } = createTestAuth(null, true);

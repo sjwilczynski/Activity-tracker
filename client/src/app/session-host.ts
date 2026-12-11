@@ -5,7 +5,69 @@ import {
 import type { User } from "../auth/AuthContext";
 import type { AuthAdapter } from "../auth/types";
 import { createAppRouter, type AppRouter } from "./router";
+import { Route as AuthenticatedRoute } from "./routes/_authenticated";
+import { Route as ActivityListRoute } from "./routes/_authenticated.activity-list";
+import { Route as ChartsRoute } from "./routes/_authenticated.charts";
+import { Route as CompareRoute } from "./routes/_authenticated.compare";
+import { Route as SettingsRoute } from "./routes/_authenticated.settings";
+import { Route as WelcomeRoute } from "./routes/_authenticated.welcome";
+import { Route as LoginRoute } from "./routes/login";
+import type { FileRouteTypes } from "./routeTree.gen";
 import { createSession } from "./session";
+
+type PreloadableRoute = {
+  options: { component?: { preload?: () => Promise<void> | undefined } };
+};
+
+const ROUTE_PRELOADS: Record<
+  FileRouteTypes["fullPaths"],
+  { requiresAuth: boolean; routes: readonly PreloadableRoute[] }
+> = {
+  "/": { requiresAuth: true, routes: [AuthenticatedRoute, WelcomeRoute] },
+  "/welcome": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, WelcomeRoute],
+  },
+  "/activity-list": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, ActivityListRoute],
+  },
+  "/charts": { requiresAuth: true, routes: [AuthenticatedRoute, ChartsRoute] },
+  "/compare": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, CompareRoute],
+  },
+  "/settings": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, SettingsRoute],
+  },
+  "/login": { requiresAuth: false, routes: [LoginRoute] },
+};
+
+function invokePreload(route: PreloadableRoute): Promise<void> {
+  try {
+    return Promise.resolve(route.options.component?.preload?.());
+  } catch (error: unknown) {
+    return Promise.reject(
+      error instanceof Error ? error : new Error(String(error))
+    );
+  }
+}
+
+// Preload split component chunks while auth initializes, without creating a
+// QueryClient/Router or running beforeLoad/loaders.
+function preloadRouteComponents(
+  pathname: string,
+  hasSessionHint: boolean
+): void {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  if (!Object.hasOwn(ROUTE_PRELOADS, normalized)) return;
+  const entry = ROUTE_PRELOADS[normalized as FileRouteTypes["fullPaths"]];
+  if (entry.requiresAuth && !hasSessionHint) return;
+  void Promise.all(entry.routes.map(invokePreload)).catch((error: unknown) => {
+    console.error("Initial route component preload failed", error);
+  });
+}
 
 type Runtime = { session: ReturnType<typeof createSession>; router: AppRouter };
 type Snapshot = {
@@ -69,6 +131,10 @@ export function createSessionHost(auth: AuthAdapter, history?: RouterHistory) {
     },
     start() {
       activeHistory = history ?? createBrowserHistory();
+      preloadRouteComponents(
+        activeHistory.location.pathname,
+        auth.hasSessionHint?.() ?? false
+      );
       let active = true;
       let ready = false;
       const unsubscribe = auth.onAuthStateChanged(() => {

@@ -18,6 +18,7 @@ import config from "./firebaseConfig.json";
 import type { AuthAdapter } from "./types";
 
 const app = initializeApp(config);
+const SESSION_HINT_KEY = "activity-tracker:session-hint";
 
 type AuthStateCallback = (user: User | null) => void;
 
@@ -45,6 +46,7 @@ class AuthService implements AuthAdapter {
 
     onAuthStateChanged(this.auth, (user) => {
       this.currentUser = user;
+      this.syncSessionHint(user !== null);
       if (!this.authInitialized) {
         this.authInitialized = true;
         this.authInitResolve();
@@ -53,6 +55,33 @@ class AuthService implements AuthAdapter {
       const userData = user ? this.mapUser(user) : null;
       this.subscribers.forEach((callback) => callback(userData));
     });
+  }
+
+  private syncSessionHint(signedIn: boolean): void {
+    try {
+      if (typeof localStorage === "undefined") return;
+      if (signedIn) {
+        localStorage.setItem(SESSION_HINT_KEY, "1");
+      } else {
+        localStorage.removeItem(SESSION_HINT_KEY);
+      }
+    } catch {
+      // Ignore storage errors; the hint only affects startup chunk preloading.
+    }
+  }
+
+  hasSessionHint(): boolean {
+    if (this.authInitialized) {
+      return this.currentUser !== null;
+    }
+    try {
+      return (
+        typeof localStorage !== "undefined" &&
+        localStorage.getItem(SESSION_HINT_KEY) === "1"
+      );
+    } catch {
+      return false;
+    }
   }
 
   private mapUser(user: FirebaseUser): User {
