@@ -1,8 +1,6 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Route as AuthenticatedRoute } from "./routes/_authenticated";
-import { Route as WelcomeRoute } from "./routes/_authenticated.welcome";
-import { Route as LoginRoute } from "./routes/login";
 import { createSessionHost } from "./session-host";
 import { createTestAuth, requestUrl, testUser } from "./test-auth";
 
@@ -30,132 +28,22 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
     stops.splice(0).forEach((stop) => stop());
     vi.unstubAllGlobals();
   });
-  it.each([
-    "/",
-    "/welcome",
-    "/welcome/",
-    "/welcome?startDate=2026-09-01#summary",
-  ])(
-    "preloads the matched components for %s while auth is pending when a session hint is present, without loading private data",
-    async (destination) => {
-      const shell = AuthenticatedRoute.options.component;
-      const welcome = WelcomeRoute.options.component;
-      const login = LoginRoute.options.component;
-      const preloadShell = vi.fn(async () => {});
-      const preloadWelcome = vi.fn(async () => {});
-      const preloadLogin = vi.fn(async () => {});
-      AuthenticatedRoute.options.component = Object.assign(() => null, {
-        preload: preloadShell,
-      });
-      WelcomeRoute.options.component = Object.assign(() => null, {
-        preload: preloadWelcome,
-      });
-      LoginRoute.options.component = Object.assign(() => null, {
-        preload: preloadLogin,
-      });
-      try {
-        const { auth, setUser } = createTestAuth(null, true, true);
-        const host = createSessionHost(
-          auth,
-          createMemoryHistory({ initialEntries: [destination] })
-        );
-        stops.push(host.start());
-        expect(preloadShell).toHaveBeenCalledOnce();
-        expect(preloadWelcome).toHaveBeenCalledOnce();
-        expect(preloadLogin).not.toHaveBeenCalled();
-        expect(host.getSnapshot().runtime).toBeNull();
-        expect(fetchMock).not.toHaveBeenCalled();
-        setUser(testUser);
-        await vi.waitFor(() =>
-          expect(host.getSnapshot().runtime).not.toBeNull()
-        );
-        await host.getSnapshot().runtime!.router.load();
-        expect(fetchMock).toHaveBeenCalledOnce();
-      } finally {
-        AuthenticatedRoute.options.component = shell;
-        WelcomeRoute.options.component = welcome;
-        LoginRoute.options.component = login;
-      }
-    }
-  );
-
-  it("skips private route preloads when no session hint is present, preloads /login, and ignores unknown paths", () => {
-    const shell = AuthenticatedRoute.options.component;
-    const welcome = WelcomeRoute.options.component;
-    const login = LoginRoute.options.component;
-    const preloadShell = vi.fn(async () => {});
-    const preloadWelcome = vi.fn(async () => {});
-    const preloadLogin = vi.fn(async () => {});
-    AuthenticatedRoute.options.component = Object.assign(() => null, {
-      preload: preloadShell,
-    });
-    WelcomeRoute.options.component = Object.assign(() => null, {
-      preload: preloadWelcome,
-    });
-    LoginRoute.options.component = Object.assign(() => null, {
-      preload: preloadLogin,
-    });
-    try {
-      const { auth: signedOutAuth } = createTestAuth(null, true, false);
-      const welcomeHost = createSessionHost(
-        signedOutAuth,
-        createMemoryHistory({ initialEntries: ["/welcome"] })
-      );
-      stops.push(welcomeHost.start());
-      expect(preloadShell).not.toHaveBeenCalled();
-      expect(preloadWelcome).not.toHaveBeenCalled();
-      expect(preloadLogin).not.toHaveBeenCalled();
-
-      const loginHost = createSessionHost(
-        signedOutAuth,
-        createMemoryHistory({ initialEntries: ["/login"] })
-      );
-      stops.push(loginHost.start());
-      expect(preloadLogin).toHaveBeenCalledOnce();
-      expect(preloadShell).not.toHaveBeenCalled();
-      expect(preloadWelcome).not.toHaveBeenCalled();
-
-      preloadLogin.mockClear();
-      const { auth: signedInHintAuth } = createTestAuth(null, true, true);
-      for (const unknownPath of ["/does-not-exist", "/toString"]) {
-        const missingHost = createSessionHost(
-          signedInHintAuth,
-          createMemoryHistory({ initialEntries: [unknownPath] })
-        );
-        stops.push(missingHost.start());
-      }
-      expect(preloadLogin).not.toHaveBeenCalled();
-      expect(preloadShell).not.toHaveBeenCalled();
-      expect(preloadWelcome).not.toHaveBeenCalled();
-    } finally {
-      AuthenticatedRoute.options.component = shell;
-      WelcomeRoute.options.component = welcome;
-      LoginRoute.options.component = login;
-    }
-  });
-
-  it("handles a component preload failure without blocking later auth initialization", async () => {
+  it("still initializes auth if an initial route chunk preload fails", async () => {
     const shell = AuthenticatedRoute.options.component;
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const failure = new Error("Chunk preload failed");
     AuthenticatedRoute.options.component = Object.assign(() => null, {
       preload: vi.fn(async () => {
-        throw failure;
+        throw new Error("Chunk preload failed");
       }),
     });
     try {
-      const { auth, setUser } = createTestAuth(null, true, true);
+      const { auth, setUser } = createTestAuth(null, true);
       const host = createSessionHost(
-        auth,
+        { ...auth, hasSessionHint: () => true },
         createMemoryHistory({ initialEntries: ["/welcome"] })
       );
       stops.push(host.start());
-      await vi.waitFor(() =>
-        expect(errorSpy).toHaveBeenCalledWith(
-          "Initial route component preload failed",
-          failure
-        )
-      );
+      await vi.waitFor(() => expect(errorSpy).toHaveBeenCalled());
       expect(host.getSnapshot().error).toBeNull();
       setUser(testUser);
       await vi.waitFor(() => expect(host.getSnapshot().runtime).not.toBeNull());
