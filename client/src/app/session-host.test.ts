@@ -36,7 +36,7 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
     "/welcome/",
     "/welcome?startDate=2026-09-01#summary",
   ])(
-    "preloads the matched components for %s while auth is pending, without loading private data",
+    "preloads the matched components for %s while auth is pending when a session hint is present, without loading private data",
     async (destination) => {
       const shell = AuthenticatedRoute.options.component;
       const welcome = WelcomeRoute.options.component;
@@ -54,7 +54,7 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
         preload: preloadLogin,
       });
       try {
-        const { auth, setUser } = createTestAuth(null, true);
+        const { auth, setUser } = createTestAuth(null, true, true);
         const host = createSessionHost(
           auth,
           createMemoryHistory({ initialEntries: [destination] })
@@ -79,7 +79,7 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
     }
   );
 
-  it("preloads only the login route on /login and skips unknown paths while auth is pending", () => {
+  it("skips private route preloads when no session hint is present, preloads /login, and ignores unknown paths", () => {
     const shell = AuthenticatedRoute.options.component;
     const welcome = WelcomeRoute.options.component;
     const login = LoginRoute.options.component;
@@ -96,9 +96,18 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
       preload: preloadLogin,
     });
     try {
-      const { auth } = createTestAuth(null, true);
+      const { auth: signedOutAuth } = createTestAuth(null, true, false);
+      const welcomeHost = createSessionHost(
+        signedOutAuth,
+        createMemoryHistory({ initialEntries: ["/welcome"] })
+      );
+      stops.push(welcomeHost.start());
+      expect(preloadShell).not.toHaveBeenCalled();
+      expect(preloadWelcome).not.toHaveBeenCalled();
+      expect(preloadLogin).not.toHaveBeenCalled();
+
       const loginHost = createSessionHost(
-        auth,
+        signedOutAuth,
         createMemoryHistory({ initialEntries: ["/login"] })
       );
       stops.push(loginHost.start());
@@ -107,11 +116,14 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
       expect(preloadWelcome).not.toHaveBeenCalled();
 
       preloadLogin.mockClear();
-      const missingHost = createSessionHost(
-        auth,
-        createMemoryHistory({ initialEntries: ["/does-not-exist"] })
-      );
-      stops.push(missingHost.start());
+      const { auth: signedInHintAuth } = createTestAuth(null, true, true);
+      for (const unknownPath of ["/does-not-exist", "/toString"]) {
+        const missingHost = createSessionHost(
+          signedInHintAuth,
+          createMemoryHistory({ initialEntries: [unknownPath] })
+        );
+        stops.push(missingHost.start());
+      }
       expect(preloadLogin).not.toHaveBeenCalled();
       expect(preloadShell).not.toHaveBeenCalled();
       expect(preloadWelcome).not.toHaveBeenCalled();
@@ -132,7 +144,7 @@ describe("session host authentication boundary", { timeout: 15_000 }, () => {
       }),
     });
     try {
-      const { auth, setUser } = createTestAuth(null, true);
+      const { auth, setUser } = createTestAuth(null, true, true);
       const host = createSessionHost(
         auth,
         createMemoryHistory({ initialEntries: ["/welcome"] })

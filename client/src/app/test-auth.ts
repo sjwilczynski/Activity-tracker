@@ -18,10 +18,12 @@ export function requestUrl(input: RequestInfo | URL): string {
 
 export function createTestAuth(
   initialUser: User | null = testUser,
-  delayed = false
+  delayed = false,
+  initialSessionHint = initialUser !== null
 ) {
   let user = initialUser;
   let initialized = !delayed;
+  let sessionHint = initialSessionHint;
   let resolve!: () => void;
   const initialization = delayed
     ? new Promise<void>((done) => {
@@ -31,6 +33,7 @@ export function createTestAuth(
   const listeners = new Set<(user: User | null) => void>();
   const auth: AuthAdapter = {
     getUser: () => user,
+    hasSessionHint: () => (initialized ? user !== null : sessionHint),
     waitForAuth: () => initialization,
     onAuthStateChanged: (callback) => {
       listeners.add(callback);
@@ -56,6 +59,7 @@ export function createTestAuth(
   function setUser(next: User | null) {
     user = next;
     initialized = true;
+    sessionHint = next !== null;
     resolve?.();
     for (const listener of listeners) listener(user);
   }

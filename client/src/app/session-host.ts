@@ -5,54 +5,48 @@ import {
 import type { User } from "../auth/AuthContext";
 import type { AuthAdapter } from "../auth/types";
 import { createAppRouter, type AppRouter } from "./router";
-import { routeTree } from "./routeTree.gen";
+import { Route as AuthenticatedRoute } from "./routes/_authenticated";
+import { Route as ActivityListRoute } from "./routes/_authenticated.activity-list";
+import { Route as ChartsRoute } from "./routes/_authenticated.charts";
+import { Route as CompareRoute } from "./routes/_authenticated.compare";
+import { Route as SettingsRoute } from "./routes/_authenticated.settings";
+import { Route as WelcomeRoute } from "./routes/_authenticated.welcome";
+import { Route as LoginRoute } from "./routes/login";
+import type { FileRouteTypes } from "./routeTree.gen";
 import { createSession } from "./session";
 
-type PreloadableComponent = { preload?: () => Promise<void> };
-type RouteNode = {
-  options?: {
-    path?: string;
-    component?: PreloadableComponent;
-  };
-  children?: unknown;
+type PreloadableRoute = {
+  options: { component?: { preload?: () => Promise<void> | undefined } };
 };
 
-function childRoutes(node: RouteNode): RouteNode[] {
-  const { children } = node;
-  if (!children) return [];
-  return Array.isArray(children)
-    ? (children as RouteNode[])
-    : (Object.values(children) as RouteNode[]);
-}
+const ROUTE_PRELOADS: Record<
+  FileRouteTypes["fullPaths"],
+  { requiresAuth: boolean; routes: readonly PreloadableRoute[] }
+> = {
+  "/": { requiresAuth: true, routes: [AuthenticatedRoute, WelcomeRoute] },
+  "/welcome": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, WelcomeRoute],
+  },
+  "/activity-list": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, ActivityListRoute],
+  },
+  "/charts": { requiresAuth: true, routes: [AuthenticatedRoute, ChartsRoute] },
+  "/compare": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, CompareRoute],
+  },
+  "/settings": {
+    requiresAuth: true,
+    routes: [AuthenticatedRoute, SettingsRoute],
+  },
+  "/login": { requiresAuth: false, routes: [LoginRoute] },
+};
 
-function normalizePreloadPath(pathname: string): string {
-  const trimmed = pathname.replace(/\/+$/, "");
-  // Root `/` redirects immediately to `/welcome` once authenticated.
-  return trimmed === "" ? "/welcome" : trimmed;
-}
-
-function findRouteBranch(
-  node: RouteNode,
-  targetPath: string,
-  prefix = ""
-): RouteNode[] | null {
-  const segment = node.options?.path ?? "";
-  const joined =
-    segment === "" || segment === "/"
-      ? prefix || "/"
-      : `${prefix === "/" ? "" : prefix}/${segment.replace(/^\/+/, "")}`;
-  const current = joined.replace(/\/+$/, "") || "/";
-
-  for (const child of childRoutes(node)) {
-    const match = findRouteBranch(child, targetPath, current);
-    if (match) return [node, ...match];
-  }
-  return current === targetPath ? [node] : null;
-}
-
-function invokePreload(route: RouteNode): Promise<void> {
+function invokePreload(route: PreloadableRoute): Promise<void> {
   try {
-    return Promise.resolve(route.options?.component?.preload?.());
+    return Promise.resolve(route.options.component?.preload?.());
   } catch (error: unknown) {
     return Promise.reject(
       error instanceof Error ? error : new Error(String(error))
@@ -60,15 +54,17 @@ function invokePreload(route: RouteNode): Promise<void> {
   }
 }
 
-// Preload split component chunks directly from routeTree while auth initializes,
-// without allocating a QueryClient/Router or running beforeLoad/loaders.
-function preloadRouteComponents(pathname: string): void {
-  const branch = findRouteBranch(
-    routeTree as RouteNode,
-    normalizePreloadPath(pathname)
-  );
-  if (!branch) return;
-  void Promise.all(branch.map(invokePreload)).catch((error: unknown) => {
+// Preload split component chunks while auth initializes, without creating a
+// QueryClient/Router or running beforeLoad/loaders.
+function preloadRouteComponents(
+  pathname: string,
+  hasSessionHint: boolean
+): void {
+  const normalized = pathname.replace(/\/+$/, "") || "/";
+  if (!Object.hasOwn(ROUTE_PRELOADS, normalized)) return;
+  const entry = ROUTE_PRELOADS[normalized as FileRouteTypes["fullPaths"]];
+  if (entry.requiresAuth && !hasSessionHint) return;
+  void Promise.all(entry.routes.map(invokePreload)).catch((error: unknown) => {
     console.error("Initial route component preload failed", error);
   });
 }
@@ -135,7 +131,10 @@ export function createSessionHost(auth: AuthAdapter, history?: RouterHistory) {
     },
     start() {
       activeHistory = history ?? createBrowserHistory();
-      preloadRouteComponents(activeHistory.location.pathname);
+      preloadRouteComponents(
+        activeHistory.location.pathname,
+        auth.hasSessionHint?.() ?? false
+      );
       let active = true;
       let ready = false;
       const unsubscribe = auth.onAuthStateChanged(() => {

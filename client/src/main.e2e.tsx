@@ -39,6 +39,7 @@ const updateProfile = (displayName: string) => {
 const auth: AuthAdapter = {
   waitForAuth: () => initialization,
   getUser: () => (initialized ? user : null),
+  hasSessionHint: () => localStorage.getItem("e2e-signed-out") !== "true",
   getIdToken: async () => {
     if (!initialized || !user) throw new Error("Not authenticated");
     return `mock-token-${user.uid}`;

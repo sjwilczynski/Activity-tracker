@@ -22,14 +22,23 @@ for (const [label, destination] of [
         if (path.startsWith("/api/")) privateRequests.push(path);
       });
       await page.goto(destination);
-      await expect
-        .poll(() => [...chunks].some((path) => /\/_authenticated-/.test(path)))
-        .toBe(true);
-      await expect
-        .poll(() =>
-          [...chunks].some((path) => /\/_authenticated\.welcome-/.test(path))
-        )
-        .toBe(true);
+      if (signedOut) {
+        await expect(page.getByText("AT", { exact: true })).toBeVisible();
+        expect(
+          [...chunks].some((path) => /\/_authenticated[.-]/.test(path))
+        ).toBe(false);
+      } else {
+        await expect
+          .poll(() =>
+            [...chunks].some((path) => /\/_authenticated-/.test(path))
+          )
+          .toBe(true);
+        await expect
+          .poll(() =>
+            [...chunks].some((path) => /\/_authenticated\.welcome-/.test(path))
+          )
+          .toBe(true);
+      }
       expect(privateRequests).toEqual([]);
       await expect(page.getByText("Recent Activities")).not.toBeVisible();
       await expect(page.getByText("Sign in to continue")).not.toBeVisible();
@@ -37,6 +46,9 @@ for (const [label, destination] of [
       if (signedOut) {
         await expect(page.getByText("Sign in to continue")).toBeVisible();
         expect(privateRequests).toEqual([]);
+        expect(
+          [...chunks].some((path) => /\/_authenticated\.welcome-/.test(path))
+        ).toBe(false);
         expect(new URL(page.url()).searchParams.get("returnTo")).toBe(
           destination
         );

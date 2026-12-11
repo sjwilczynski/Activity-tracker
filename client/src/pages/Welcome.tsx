@@ -16,7 +16,7 @@ import {
   CardTitle,
 } from "../components/ui/card";
 import { WeeklyHeatmapCard } from "../components/visualization/WeeklyHeatmap";
-import type { ActivityRecordWithId, Category } from "../data";
+import type { ActivityRecordWithId } from "../data";
 import { getActivityColor } from "../utils/colors";
 import { useWelcomeData } from "./useWelcomeData";
 
@@ -122,13 +122,8 @@ function buildStatCards(
   ];
 }
 
-function WelcomeContent({
-  categories,
-  activities,
-}: {
-  categories: Category[];
-  activities: ActivityRecordWithId[];
-}) {
+function WelcomeBody() {
+  const { categories, activities } = useWelcomeData();
   const [onboardingSkipped, setOnboardingSkipped] = useState(false);
 
   const { stats, recentActivities, lastActivity } = useMemo(
@@ -139,11 +134,7 @@ function WelcomeContent({
   const statCards = buildStatCards(stats);
 
   if (!onboardingSkipped && categories.length === 0) {
-    return (
-      <Suspense fallback={<Loading />}>
-        <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />
-      </Suspense>
-    );
+    return <OnboardingCard onSkip={() => setOnboardingSkipped(true)} />;
   }
 
   return (
@@ -274,18 +265,6 @@ function WelcomeContent({
   );
 }
 
-function WelcomeBody() {
-  const data = useWelcomeData();
-
-  if (data.isPending) {
-    return <Loading />;
-  }
-
-  return (
-    <WelcomeContent categories={data.categories} activities={data.activities} />
-  );
-}
-
 export const Welcome = () => {
   const { user } = useAuth();
 
@@ -302,7 +281,9 @@ export const Welcome = () => {
           Track your activities and stay healthy
         </p>
       </div>
-      <WelcomeBody />
+      <Suspense fallback={<Loading />}>
+        <WelcomeBody />
+      </Suspense>
     </div>
   );
 };
