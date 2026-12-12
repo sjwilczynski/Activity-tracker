@@ -1,10 +1,9 @@
-﻿{
-  "apiKey": "AIzaSyDFvwOhrkCFFfEOOsbNxDQkFrWQM1E7Wgo",
-  "authDomain": "activity-tracker-7c548.firebaseapp.com",
-  "databaseURL": "https://activity-tracker-7c548.firebaseio.com",
-  "projectId": "activity-tracker-7c548",
-  "storageBucket": "activity-tracker-7c548.appspot.com",
-  "messagingSenderId": "230066059616",
-  "appId": "1:230066059616:web:4890273a2dce36d778c605",
-  "measurementId": "G-JC35W01Q8F"
+{
+  "apiKey": "AIzaSyAI1s-4q-ZvZ8Ec5AeFe4Ol8kcDzltGDQ0",
+  "authDomain": "activity-tracker-eu.firebaseapp.com",
+  "databaseURL": "https://activity-tracker-eu-default-rtdb.europe-west1.firebasedatabase.app",
+  "projectId": "activity-tracker-eu",
+  "storageBucket": "activity-tracker-eu.firebasestorage.app",
+  "messagingSenderId": "749100488299",
+  "appId": "1:749100488299:web:7fc0f2cb7670be546a432e"
 }
