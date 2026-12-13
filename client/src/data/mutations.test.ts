@@ -8,9 +8,10 @@ import {
   addActivitiesMutationOptions,
   deleteAllActivitiesMutationOptions,
   deleteCategoryMutationOptions,
+  editActivityMutationOptions,
   renameActivityMutationOptions,
 } from "./actions";
-import type { ActivityRecordServer } from "./types";
+import type { ActivityRecordServer, ActivityRecordWithId } from "./types";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,10 +31,24 @@ function observeFamilies(client: QueryClient) {
   return { reads, stop: () => stops.forEach((stop) => stop()) };
 }
 
-it("adds through a native mutation and refreshes only active affected families once", async () => {
+it("adds through a native mutation and patches cached activities without refetching", async () => {
   const client = new QueryClient();
   const { reads, stop } = observeFamilies(client);
-  const fetch = vi.fn(async () => new Response(null, { status: 200 }));
+  client.setQueryData(
+    ["categories"],
+    [
+      {
+        id: "sports",
+        name: "Sports",
+        description: "",
+        active: true,
+        activityNames: ["Running"],
+      },
+    ]
+  );
+  const fetch = vi.fn(async () =>
+    Response.json([{ id: "created-1", date: "2026-09-06", name: "Running" }])
+  );
   vi.stubGlobal("fetch", fetch);
   const observer = new MutationObserver(
     client,
@@ -50,7 +65,17 @@ it("adds through a native mutation and refreshes only active affected families o
     ).resolves.toBeUndefined();
     expect(observer.getCurrentResult().isSuccess).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(reads.sort()).toEqual(["activities"]);
+    expect(reads).toEqual([]);
+    expect(client.getQueryData<ActivityRecordWithId[]>(["activities"])).toEqual(
+      [
+        expect.objectContaining({
+          id: "created-1",
+          name: "Running",
+          categoryId: "sports",
+          active: true,
+        }),
+      ]
+    );
   } finally {
     stop();
     client.clear();
@@ -80,28 +105,55 @@ it("refreshes each active family once after both ordered category deletion write
 
 it("does not reinterpret a committed command when caller-owned variables change", async () => {
   const client = new QueryClient();
-  client.setQueryData(["activities"], []);
-  const records = [
-    { date: "2026-09-06", name: "Running", categoryId: "sports" },
-  ];
+  client.setQueryData(
+    ["activities"],
+    [
+      {
+        id: "entry-1",
+        date: new Date(2026, 8, 6),
+        name: "Running",
+        categoryId: "sports",
+        active: true,
+      },
+    ]
+  );
+  client.setQueryData(
+    ["categories"],
+    [
+      {
+        id: "sports",
+        name: "Sports",
+        description: "",
+        active: true,
+        activityNames: ["Running", "Swimming"],
+      },
+    ]
+  );
+  const record = {
+    date: "2026-09-07",
+    name: "Swimming",
+    categoryId: "sports",
+  };
   vi.stubGlobal(
     "fetch",
     vi.fn(async () => {
-      records[0].name = "";
-      return new Response(null, { status: 200 });
+      record.name = "";
+      return new Response(null, { status: 204 });
     })
   );
   try {
     await expect(
       new MutationObserver(
         client,
-        addActivitiesMutationOptions({
+        editActivityMutationOptions({
           queryClient: client,
           getAuthToken: async () => "token",
         })
-      ).mutate(records)
+      ).mutate({ id: "entry-1", record })
     ).resolves.toBeUndefined();
-    expect(client.getQueryState(["activities"])?.isInvalidated).toBe(true);
+    expect(
+      client.getQueryData<ActivityRecordWithId[]>(["activities"])?.[0].name
+    ).toBe("Swimming");
   } finally {
     client.clear();
   }
@@ -110,10 +162,15 @@ it("does not reinterpret a committed command when caller-owned variables change"
 it("binds each use of the same mutation definition to its own account and cache", async () => {
   const alice = new QueryClient();
   const bob = new QueryClient();
-  alice.setQueryData(["activities"], ["alice"]);
-  bob.setQueryData(["activities"], ["bob"]);
-  const fetch = vi.fn<typeof globalThis.fetch>(
-    async () => new Response(null, { status: 200 })
+  alice.setQueryData(["activities"], []);
+  alice.setQueryData(["categories"], []);
+  bob.setQueryData(["activities"], []);
+  bob.setQueryData(["categories"], []);
+  let seq = 0;
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json([
+      { id: `created-${++seq}`, date: "2026-09-06", name: "Running" },
+    ])
   );
   vi.stubGlobal("fetch", fetch);
   const forAccount = (queryClient: QueryClient, token: string) =>
@@ -131,10 +188,16 @@ it("binds each use of the same mutation definition to its own account and cache"
   ];
   try {
     await aliceMutation.mutate(records);
-    expect(alice.getQueryState(["activities"])?.isInvalidated).toBe(true);
-    expect(bob.getQueryState(["activities"])?.isInvalidated).toBe(false);
+    expect(
+      alice.getQueryData<ActivityRecordWithId[]>(["activities"])
+    ).toHaveLength(1);
+    expect(bob.getQueryData<ActivityRecordWithId[]>(["activities"])).toEqual(
+      []
+    );
     await bobMutation.mutate(records);
-    expect(bob.getQueryState(["activities"])?.isInvalidated).toBe(true);
+    expect(
+      bob.getQueryData<ActivityRecordWithId[]>(["activities"])
+    ).toHaveLength(1);
     expect(
       fetch.mock.calls.map(([, init]) =>
         new Headers(init?.headers).get("x-auth-token")

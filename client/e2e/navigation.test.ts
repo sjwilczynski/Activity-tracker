@@ -233,4 +233,78 @@ test.describe("Full app navigation", () => {
     await page.getByRole("link", { name: /dashboard/i }).click();
     await expect(page.getByText("Recent Activities")).toBeVisible();
   });
+
+  test("adds, edits, and deletes activities without refetching history", async ({
+    page,
+  }) => {
+    await expect(page.getByText("Recent Activities")).toBeVisible();
+    const activityGets: string[] = [];
+    page.on("request", (request) => {
+      if (
+        request.method() === "GET" &&
+        request.url().includes("/api/activities")
+      ) {
+        activityGets.push(request.url());
+      }
+    });
+
+    // Add activity on Dashboard
+    await page.getByRole("combobox", { name: /activity name/i }).click();
+    await page.getByRole("option", { name: /running/i }).click();
+    await page.getByRole("button", { name: /log activity/i }).click();
+    await expect(page.getByText(/activity added successfully/i)).toBeVisible();
+
+    // Navigate to Activity List, edit and delete the newly added row
+    await page.getByRole("link", { name: /activity list/i }).click();
+    await expect(page.getByText(/of 31 activities/i)).toBeVisible();
+
+    const firstRow = page.getByTestId("activity-row").first();
+    await firstRow.hover();
+    await firstRow.getByRole("button", { name: /edit/i }).click();
+    const dialog = page.getByRole("dialog", { name: "Edit Activity" });
+    await dialog.getByRole("combobox", { name: /activity name/i }).click();
+    await page.getByRole("option", { name: /cycling/i }).click();
+    await dialog.getByRole("button", { name: /save changes/i }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(firstRow.getByText("Cycling")).toBeVisible();
+
+    await firstRow.hover();
+    await firstRow.getByRole("button", { name: /^delete$/i }).click();
+    await expect(page.getByText(/of 30 activities/i)).toBeVisible();
+
+    expect(activityGets).toEqual([]);
+  });
+
+  test("uses native select dropdowns on Settings Activity Names and preserves keyboard focus", async ({
+    page,
+  }) => {
+    await page.getByRole("link", { name: /settings/i }).click();
+    await page.getByRole("tab", { name: /activity names/i }).click();
+
+    const runningSelect = page.getByRole("combobox", {
+      name: /category for running/i,
+    });
+    await expect(runningSelect).toBeVisible();
+    await expect(runningSelect).toHaveJSProperty("tagName", "SELECT");
+    await expect(runningSelect).toHaveValue("cat-sports");
+    await expect(page.locator('[data-slot="select-trigger"]')).toHaveCount(0);
+
+    // ArrowDown must keep focus on the select while saving so keyboard navigation continues
+    const assignBodies: { activityName: string; categoryId: string }[] = [];
+    await page.route("**/api/activities/assign-category", async (route) => {
+      assignBodies.push(route.request().postDataJSON());
+      await new Promise((r) => setTimeout(r, 80));
+      return route.fulfill({ status: 200, json: {} });
+    });
+
+    await runningSelect.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(runningSelect).toBeFocused();
+    await expect.poll(() => assignBodies.length).toBe(1);
+    await expect(runningSelect).not.toHaveAttribute("aria-disabled", "true");
+    await expect(runningSelect).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => assignBodies.length).toBe(2);
+    await expect(runningSelect).toBeFocused();
+  });
 });

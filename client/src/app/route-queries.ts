@@ -12,6 +12,7 @@ import {
   type BootstrapData,
 } from "../data/queryOptions";
 import {
+  DATA_STALE_TIME_MS,
   getActivitiesQueryId,
   getCategoriesQueryId,
   getPreferencesQueryId,
@@ -109,7 +110,7 @@ function createSharedQueries(
         shouldUseBootstrap()
           ? loadBootstrap(signal).then((data) => data.activities)
           : fetchActivities(getAuthToken, signal),
-      staleTime: 10 * 60_000,
+      staleTime: DATA_STALE_TIME_MS,
     }),
     categoriesQuery: queryOptions({
       queryKey: [...getCategoriesQueryId],
@@ -117,7 +118,7 @@ function createSharedQueries(
         shouldUseBootstrap()
           ? loadBootstrap(signal).then((data) => data.categories)
           : fetchCategories(getAuthToken, signal),
-      staleTime: 10 * 60_000,
+      staleTime: DATA_STALE_TIME_MS,
     }),
     preferencesQuery: queryOptions({
       queryKey: [...getPreferencesQueryId],

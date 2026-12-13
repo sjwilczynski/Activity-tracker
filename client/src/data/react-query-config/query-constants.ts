@@ -6,3 +6,4 @@ export const categoriesApiPath = "/api/categories";
 export const getPreferencesQueryId = ["preferences"] as const;
 export const preferencesApiPath = "/api/preferences";
 export const exportApiPath = "/api/export";
+export const DATA_STALE_TIME_MS = 10 * 60_000;
