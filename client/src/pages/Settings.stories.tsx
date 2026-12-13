@@ -94,15 +94,18 @@ export const ActivityNamesTab: Story = {
     // Add Activity Name button should be present
     await expect(canvas.getByText("Add Activity Name")).toBeInTheDocument();
 
-    // Native category dropdown reassigns an activity name
+    // Native category dropdown reassigns an activity name and keeps focus while saving
     const runningSelect = canvas.getByRole("combobox", {
       name: /category for running/i,
     });
     await expect(runningSelect).toHaveValue("cat-sports");
+    runningSelect.focus();
     await userEvent.selectOptions(runningSelect, "cat-wellness");
+    await expect(runningSelect).toHaveFocus();
     await waitFor(async () => {
       await expect(runningSelect).toHaveValue("cat-wellness");
     });
+    await expect(runningSelect).toHaveFocus();
   },
 };
 

@@ -275,7 +275,7 @@ test.describe("Full app navigation", () => {
     expect(activityGets).toEqual([]);
   });
 
-  test("uses native select dropdowns on Settings Activity Names", async ({
+  test("uses native select dropdowns on Settings Activity Names and preserves keyboard focus", async ({
     page,
   }) => {
     await page.getByRole("link", { name: /settings/i }).click();
@@ -288,5 +288,23 @@ test.describe("Full app navigation", () => {
     await expect(runningSelect).toHaveJSProperty("tagName", "SELECT");
     await expect(runningSelect).toHaveValue("cat-sports");
     await expect(page.locator('[data-slot="select-trigger"]')).toHaveCount(0);
+
+    // ArrowDown must keep focus on the select while saving so keyboard navigation continues
+    const assignBodies: { activityName: string; categoryId: string }[] = [];
+    await page.route("**/api/activities/assign-category", async (route) => {
+      assignBodies.push(route.request().postDataJSON());
+      await new Promise((r) => setTimeout(r, 80));
+      return route.fulfill({ status: 200, json: {} });
+    });
+
+    await runningSelect.focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(runningSelect).toBeFocused();
+    await expect.poll(() => assignBodies.length).toBe(1);
+    await expect(runningSelect).not.toHaveAttribute("aria-disabled", "true");
+    await expect(runningSelect).toBeFocused();
+    await page.keyboard.press("ArrowDown");
+    await expect.poll(() => assignBodies.length).toBe(2);
+    await expect(runningSelect).toBeFocused();
   });
 });

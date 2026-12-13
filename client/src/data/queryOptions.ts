@@ -5,6 +5,7 @@ import {
   activitiesApiPath,
   bootstrapApiPath,
   categoriesApiPath,
+  DATA_STALE_TIME_MS,
   getActivitiesQueryId,
   getCategoriesQueryId,
   getPreferencesQueryId,
@@ -122,14 +123,14 @@ export const activitiesQueryOptions = (getAuthToken: GetAuthToken) =>
   queryOptions({
     queryKey: [...getActivitiesQueryId],
     queryFn: ({ signal }) => fetchActivities(getAuthToken, signal),
-    staleTime: 10 * 60_000,
+    staleTime: DATA_STALE_TIME_MS,
   });
 
 export const categoriesQueryOptions = (getAuthToken: GetAuthToken) =>
   queryOptions({
     queryKey: [...getCategoriesQueryId],
     queryFn: ({ signal }) => fetchCategories(getAuthToken, signal),
-    staleTime: 10 * 60_000,
+    staleTime: DATA_STALE_TIME_MS,
   });
 
 const DEFAULT_PREFERENCES: UserPreferences = {

@@ -28,9 +28,23 @@ export function CategorySelect({
     <NativeSelect
       value={selectedValue}
       onChange={(e) => {
-        if (e.target.value) onValueChange(e.target.value);
+        if (!disabled && e.target.value) onValueChange(e.target.value);
       }}
-      disabled={disabled}
+      onMouseDown={(e) => {
+        if (disabled) e.preventDefault();
+      }}
+      onKeyDown={(e) => {
+        if (
+          disabled &&
+          e.key !== "Tab" &&
+          !e.ctrlKey &&
+          !e.metaKey &&
+          !e.altKey
+        ) {
+          e.preventDefault();
+        }
+      }}
+      aria-disabled={disabled || undefined}
       wrapperClassName={className}
       className="w-full"
       aria-label={ariaLabel}

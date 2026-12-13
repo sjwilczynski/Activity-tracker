@@ -425,4 +425,79 @@ describe("instant activity cache updates", () => {
       ctx.queryClient.clear();
     }
   });
+
+  it("refreshes expired history instead of marking stale data fresh, and preserves dataUpdatedAt when fresh", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json([{ id: "act-2", date: "2026-05-02", name: "Running" }])
+      )
+    );
+    const staleTime = 10 * 60_000;
+    const freshTimestamp = Date.now() - 2 * 60_000;
+    const freshCtx = setup({ categories });
+    freshCtx.queryClient.setQueryData(["activities"], [existingActivity], {
+      updatedAt: freshTimestamp,
+    });
+    const freshReads = vi.fn(async () => [existingActivity]);
+    const stopFresh = new QueryObserver(freshCtx.queryClient, {
+      queryKey: ["activities"],
+      queryFn: freshReads,
+      staleTime,
+    }).subscribe(() => {});
+
+    try {
+      await new MutationObserver(
+        freshCtx.queryClient,
+        addActivitiesMutationOptions(freshCtx)
+      ).mutate([
+        { date: "2026-05-02", name: "Running", categoryId: "cat-sports" },
+      ]);
+      expect(freshReads).not.toHaveBeenCalled();
+      expect(
+        freshCtx.queryClient.getQueryState(["activities"])?.dataUpdatedAt
+      ).toBe(freshTimestamp);
+    } finally {
+      stopFresh();
+      freshCtx.queryClient.clear();
+    }
+
+    const expiredCtx = setup({ categories });
+    const externalRecord: ActivityRecordWithId = {
+      id: "act-remote",
+      date: new Date(2026, 4, 2),
+      name: "Cycling",
+      categoryId: "cat-sports",
+      active: true,
+    };
+    const expiredReads = vi.fn(async () => [externalRecord, existingActivity]);
+    expiredCtx.queryClient.setQueryData(["activities"], [existingActivity]);
+    const stopExpired = new QueryObserver(expiredCtx.queryClient, {
+      queryKey: ["activities"],
+      queryFn: expiredReads,
+      staleTime,
+    }).subscribe(() => {});
+    // Simulate the tab staying mounted past staleTime without refetching
+    expiredCtx.queryClient.setQueryData(["activities"], [existingActivity], {
+      updatedAt: Date.now() - staleTime - 60_000,
+    });
+    expect(expiredReads).not.toHaveBeenCalled();
+
+    try {
+      await new MutationObserver(
+        expiredCtx.queryClient,
+        addActivitiesMutationOptions(expiredCtx)
+      ).mutate([
+        { date: "2026-05-02", name: "Running", categoryId: "cat-sports" },
+      ]);
+      expect(expiredReads).toHaveBeenCalledTimes(1);
+      expect(expiredCtx.queryClient.getQueryData(["activities"])).toEqual([
+        externalRecord,
+        existingActivity,
+      ]);
+    } finally {
+      stopExpired();
+      expiredCtx.queryClient.clear();
+    }
+  });
 });

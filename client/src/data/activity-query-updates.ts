@@ -5,6 +5,7 @@ import type {
 } from "../../../shared/types";
 import { enrichActivities } from "./queryOptions";
 import {
+  DATA_STALE_TIME_MS,
   getActivitiesQueryId,
   getCategoriesQueryId,
 } from "./react-query-config/query-constants";
@@ -13,6 +14,18 @@ import type { ActivityRecordWithId, Category } from "./types";
 type Refresh = (keys: readonly QueryKey[]) => Promise<void>;
 
 const activityQueries = [getActivitiesQueryId] as const;
+
+function isQueryStale(
+  queryClient: QueryClient,
+  queryKey: readonly unknown[]
+): boolean {
+  const query = queryClient.getQueryCache().find({ queryKey });
+  if (!query) return true;
+  if (query.state.isInvalidated) return true;
+  return query.getObserversCount() > 0
+    ? query.isStale()
+    : query.isStaleByTime(DATA_STALE_TIME_MS);
+}
 
 function isCreatedRecord(value: unknown): value is StoredActivityWithId {
   if (value === null || typeof value !== "object") return false;
@@ -41,7 +54,11 @@ export async function readCreatedActivities(
 
 function getFreshCategories(queryClient: QueryClient): Category[] | undefined {
   const state = queryClient.getQueryState<Category[]>(getCategoriesQueryId);
-  if (!state?.data || state.isInvalidated || state.fetchStatus !== "idle") {
+  if (
+    !state?.data ||
+    state.fetchStatus !== "idle" ||
+    isQueryStale(queryClient, getCategoriesQueryId)
+  ) {
     return undefined;
   }
   return state.data;
@@ -76,10 +93,10 @@ async function patchActivitiesQuery(
     return;
   }
   if (
-    state.isInvalidated ||
     state.fetchStatus !== "idle" ||
     state.dataUpdatedAt !== baseline.updatedAt ||
-    state.data !== baseline.data
+    state.data !== baseline.data ||
+    isQueryStale(queryClient, getActivitiesQueryId)
   ) {
     await refresh(activityQueries);
     return;
@@ -89,7 +106,11 @@ async function patchActivitiesQuery(
     await refresh(activityQueries);
     return;
   }
-  queryClient.setQueryData(getActivitiesQueryId, next);
+  queryClient.setQueryData(
+    getActivitiesQueryId,
+    next,
+    baseline.updatedAt ? { updatedAt: baseline.updatedAt } : undefined
+  );
 }
 
 export async function applyAddedActivities(
