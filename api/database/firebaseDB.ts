@@ -1,4 +1,3 @@
-import { ServerValue } from "firebase-admin/database";
 import { database } from "../firebase/firebase";
 import {
   DEFAULT_PREFERENCES,
@@ -26,9 +25,6 @@ export class ActivityNotFoundError extends Error {
 const activityDocument = (userId: string): string =>
   `/users/${userId}/activity`;
 
-const activityCountDocument = (userId: string): string =>
-  `/users/${userId}/activityCount`;
-
 const categoryDocument = (userId: string): string =>
   `/users/${userId}/categories`;
 
@@ -36,53 +32,6 @@ const preferencesDocument = (userId: string): string =>
   `/users/${userId}/preferences`;
 
 const userDocument = (userId: string): string => `/users/${userId}`;
-
-function isValidActivityCount(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value >= 0;
-}
-
-async function backfillActivityCount(userId: string): Promise<number> {
-  let resolvedCount = 0;
-  const result = await database
-    .ref(userDocument(userId))
-    .transaction((current: unknown) => {
-      // Null can be an empty local cache. Return null so Firebase compares
-      // against the server and retries with the real user node if one exists.
-      if (current === null) {
-        resolvedCount = 0;
-        return null;
-      }
-      const user = current as {
-        activity?: ActivityMap;
-        activityCount?: unknown;
-      };
-      if (isValidActivityCount(user.activityCount)) {
-        resolvedCount = user.activityCount;
-        return current;
-      }
-      resolvedCount = user.activity ? Object.keys(user.activity).length : 0;
-      return { ...user, activityCount: resolvedCount };
-    });
-  if (!result.committed) {
-    throw new Error("Failed to initialize activity count");
-  }
-  return resolvedCount;
-}
-
-async function adjustActivityCount(
-  userId: string,
-  delta: number
-): Promise<void> {
-  if (delta === 0) return;
-  await database
-    .ref(activityCountDocument(userId))
-    .transaction((current: unknown) => {
-      // Return null (not undefined) when uninitialized so Firebase still checks
-      // the server value instead of aborting on an empty local cache.
-      if (!isValidActivityCount(current)) return null;
-      return Math.max(0, current + delta);
-    });
-}
 
 function normalizeCategories(categories: CategoryMap): CategoryMap {
   return Object.fromEntries(
@@ -151,40 +100,24 @@ export const firebaseDB: Database = {
     return enrichActivities(rawActivities, categoryMap);
   },
   getActivityCount: async (userId: string) => {
-    const countSnapshot = await database
-      .ref(activityCountDocument(userId))
-      .once("value");
-    const storedCount = countSnapshot.val();
-    if (isValidActivityCount(storedCount)) {
-      return storedCount;
-    }
-
-    return backfillActivityCount(userId);
+    const snapshot = await database.ref(activityDocument(userId)).once("value");
+    return snapshot.numChildren();
   },
   addActivities: async (userId: string, activities: ActivityRecord[]) => {
-    const activitiesRef = database.ref(activityDocument(userId));
-    const updates: Record<string, unknown> = {
-      activityCount: ServerValue.increment(activities.length),
-    };
+    const activityDocumentPath = activityDocument(userId);
+    const activitiesRef = database.ref(activityDocumentPath);
+    const updates: Record<string, ActivityRecord> = {};
     const created: StoredActivityWithId[] = [];
     for (let i = 0; i < activities.length; i++) {
       const newId = activitiesRef.push().key;
       if (newId === null) {
         throw new Error(`Unable to create new element at index ${i}`);
       } else {
-        updates[`activity/${newId}`] = activities[i];
+        updates[newId] = activities[i];
         created.push({ id: newId, ...activities[i] });
       }
     }
-
-    const countSnapshot = await database
-      .ref(activityCountDocument(userId))
-      .once("value");
-    if (!isValidActivityCount(countSnapshot.val())) {
-      await backfillActivityCount(userId);
-    }
-
-    await database.ref(userDocument(userId)).update(updates);
+    await activitiesRef.update(updates);
     return created;
   },
   editActivity: async (
@@ -203,23 +136,15 @@ export const firebaseDB: Database = {
   deleteActivity: async (userId: string, activityId: string) => {
     const activityDocumentPath = activityDocument(userId);
     const activityRef = database.ref(`${activityDocumentPath}/${activityId}`);
-    let existed = false;
-    const result = await activityRef.transaction((current: unknown) => {
-      existed = current !== null;
-      // Return null even on an empty local cache so Firebase compares against
-      // the server before concluding the activity does not exist.
-      return null;
-    });
-    if (!result.committed || !existed) {
+    const activity = await activityRef.once("value");
+    if (!activity.exists()) {
       throw new ActivityNotFoundError(activityId);
     }
-    await adjustActivityCount(userId, -1);
+    await activityRef.remove();
   },
   deleteAllActivities: async (userId: string) => {
-    await database.ref(userDocument(userId)).update({
-      activity: null,
-      activityCount: 0,
-    });
+    const activitiesRef = database.ref(activityDocument(userId));
+    await activitiesRef.remove();
   },
 
   getCategories: async (userId: string) => {
@@ -273,52 +198,33 @@ export const firebaseDB: Database = {
   bulkReassignCategory,
 
   deleteActivitiesByCategory: async (userId, categoryId) => {
-    let deletedCount = 0;
-    let attemptedDelete = false;
-    const result = await database
-      .ref(userDocument(userId))
-      .transaction((current: unknown) => {
-        deletedCount = 0;
-        attemptedDelete = false;
-        // Null can be an empty local cache. Let Firebase compare with the server and retry.
-        if (current === null) return null;
+    // Look up which activity names belong to this category
+    const categoriesRef = database.ref(categoryDocument(userId));
+    const catSnapshot = await categoriesRef.once("value");
+    const categories = catSnapshot.val() as CategoryMap | null;
+    if (!categories || !categories[categoryId]) return 0;
 
-        const user = current as {
-          activity?: ActivityMap;
-          categories?: CategoryMap;
-          activityCount?: unknown;
-        };
-        const category = user.categories?.[categoryId];
-        if (!category) return undefined;
+    const activityNamesInCategory = new Set(
+      categories[categoryId].activityNames ?? []
+    );
+    if (activityNamesInCategory.size === 0) return 0;
 
-        const activityNamesInCategory = new Set(category.activityNames ?? []);
-        if (activityNamesInCategory.size === 0 || !user.activity) {
-          return undefined;
-        }
+    // Delete matching activity records
+    const activitiesRef = database.ref(activityDocument(userId));
+    const snapshot = await activitiesRef.once("value");
+    const activities = snapshot.val() as ActivityMap | null;
+    if (!activities) return 0;
 
-        const remaining: ActivityMap = {};
-        let remainingCount = 0;
-        for (const [key, activity] of Object.entries(user.activity)) {
-          if (activityNamesInCategory.has(activity.name)) {
-            deletedCount++;
-          } else {
-            remaining[key] = activity;
-            remainingCount++;
-          }
-        }
-        if (deletedCount === 0) return undefined;
-
-        attemptedDelete = true;
-        return {
-          ...user,
-          activity: remainingCount > 0 ? remaining : null,
-          activityCount: remainingCount,
-        };
-      });
-    if (attemptedDelete && !result.committed) {
-      throw new Error("Failed to commit category activity deletion");
+    const updates: Record<string, null> = {};
+    for (const [key, activity] of Object.entries(activities)) {
+      if (activityNamesInCategory.has(activity.name)) {
+        updates[key] = null;
+      }
     }
-    return result.committed ? deletedCount : 0;
+    if (Object.keys(updates).length > 0) {
+      await activitiesRef.update(updates);
+    }
+    return Object.keys(updates).length;
   },
 
   addActivityNameToCategory: async (userId, categoryId, activityName) => {
@@ -369,7 +275,6 @@ export const firebaseDB: Database = {
       activity: data.activities,
       categories: data.categories,
       preferences: data.preferences,
-      activityCount: Object.keys(data.activities).length,
     });
   },
 

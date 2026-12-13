@@ -17,7 +17,7 @@ import {
   applyAddedActivities,
   applyDeletedActivity,
   applyEditedActivity,
-  captureActivitiesSnapshot,
+  readActivitiesBaseline,
   readCreatedActivities,
 } from "./activity-query-updates";
 import type { WritePlan, WriteStep } from "./mutation-write";
@@ -48,7 +48,7 @@ export function addActivitiesPlan(
   queryClient: QueryClient
 ): WritePlan {
   const validatedRecords = validated(validateActivityBatch(records));
-  const snapshot = captureActivitiesSnapshot(queryClient);
+  const baseline = readActivitiesBaseline(queryClient);
   return {
     steps: [
       {
@@ -64,7 +64,7 @@ export function addActivitiesPlan(
         client,
         result,
         validatedRecords.length,
-        snapshot,
+        baseline,
         refresh
       ),
   };
@@ -82,7 +82,7 @@ export function editActivityPlan(
 ): WritePlan {
   const validatedRecord = validated(validateActivityRecord(record));
   const encodedId = pathId(id);
-  const snapshot = captureActivitiesSnapshot(queryClient, id);
+  const baseline = readActivitiesBaseline(queryClient);
   return {
     steps: [
       {
@@ -93,7 +93,7 @@ export function editActivityPlan(
       },
     ],
     reconcile: (client, _result, refresh) =>
-      applyEditedActivity(client, id, validatedRecord, snapshot, refresh),
+      applyEditedActivity(client, id, validatedRecord, baseline, refresh),
   };
 }
 
@@ -102,7 +102,7 @@ export function deleteActivityPlan(
   queryClient: QueryClient
 ): WritePlan {
   const encodedId = pathId(id);
-  const snapshot = captureActivitiesSnapshot(queryClient, id);
+  const baseline = readActivitiesBaseline(queryClient);
   return {
     steps: [
       {
@@ -112,7 +112,7 @@ export function deleteActivityPlan(
       },
     ],
     reconcile: (client, _result, refresh) =>
-      applyDeletedActivity(client, id, snapshot, refresh),
+      applyDeletedActivity(client, id, baseline, refresh),
   };
 }
 

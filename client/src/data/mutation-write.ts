@@ -3,9 +3,7 @@ import {
   type QueryClient,
   type QueryKey,
 } from "@tanstack/react-query";
-import { noteActivitiesInvalidation } from "./activity-query-updates";
 import { apiFetch, type GetAuthToken } from "./apiClient";
-import { getActivitiesQueryId } from "./react-query-config/query-constants";
 
 type MutationContext = {
   queryClient: QueryClient;
@@ -119,15 +117,6 @@ export function defineWriteMutation<T>(
 ) {
   return ({ queryClient, getAuthToken }: MutationContext) => {
     const refresh = async (keys: readonly QueryKey[]) => {
-      if (
-        keys.some(
-          (queryKey) =>
-            queryKey.length === getActivitiesQueryId.length &&
-            queryKey[0] === getActivitiesQueryId[0]
-        )
-      ) {
-        noteActivitiesInvalidation(queryClient);
-      }
       await Promise.all(
         keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))
       );
@@ -135,6 +124,7 @@ export function defineWriteMutation<T>(
 
     return mutationOptions<void, Error & { status?: number }, T>({
       mutationKey: [key],
+      scope: { id: "user-data" },
       mutationFn: async (variables) => {
         const resolved = plan(variables, queryClient);
         const steps = isWriteStepList(resolved) ? resolved : resolved.steps;

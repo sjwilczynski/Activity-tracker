@@ -328,11 +328,13 @@ describe("instant activity cache updates", () => {
     ctx.queryClient.clear();
   });
 
-  it("refreshes instead of resurrecting an activity when Delete All finishes while an add response is delayed", async () => {
+  it("serializes conflicting writes through the shared mutation scope", async () => {
     let resolveAdd!: (value: Response) => void;
+    const order: string[] = [];
     vi.stubGlobal(
       "fetch",
       vi.fn(async (_url: string, init?: RequestInit) => {
+        order.push(init?.method ?? "");
         if (init?.method === "POST") {
           return new Promise<Response>((resolve) => {
             resolveAdd = resolve;
@@ -357,21 +359,20 @@ describe("instant activity cache updates", () => {
       ]);
       await vi.waitFor(() => expect(resolveAdd).toBeDefined());
 
-      // Delete All completes and refetches authoritative empty state
-      await new MutationObserver(
+      // Queued behind addOp via scope: { id: "user-data" }
+      const deleteAllOp = new MutationObserver(
         ctx.queryClient,
         deleteAllActivitiesMutationOptions(ctx)
       ).mutate();
-      expect(ctx.queryClient.getQueryData(["activities"])).toEqual([]);
-      expect(reads).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(["POST"]);
 
-      // Now the delayed add response arrives — must refresh instead of resurrecting
       resolveAdd(
         Response.json([{ id: "act-2", date: "2026-05-02", name: "Running" }])
       );
-      await addOp;
+      await Promise.all([addOp, deleteAllOp]);
 
-      expect(reads).toHaveBeenCalledTimes(2);
+      expect(order).toEqual(["POST", "DELETE"]);
+      expect(reads).toHaveBeenCalledTimes(1);
       expect(ctx.queryClient.getQueryData(["activities"])).toEqual([]);
     } finally {
       stop();
@@ -379,66 +380,46 @@ describe("instant activity cache updates", () => {
     }
   });
 
-  it("refreshes when two overlapping edits target the same activity", async () => {
-    let resolveFirstEdit!: (value: Response) => void;
-    let editCalls = 0;
+  it("refreshes if an external refetch updates activities while a write is in flight", async () => {
+    let resolveAdd!: (value: Response) => void;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
-        editCalls += 1;
-        if (editCalls === 1) {
-          return new Promise<Response>((resolve) => {
-            resolveFirstEdit = resolve;
-          });
-        }
-        return new Response(null, { status: 204 });
-      })
+      vi.fn(
+        () =>
+          new Promise<Response>((resolve) => {
+            resolveAdd = resolve;
+          })
+      )
     );
-    const ctx = setup({ activities: [existingActivity], categories });
-    const reads = vi.fn(async () => [{ ...existingActivity, name: "Cycling" }]);
+    const ctx = setup({ categories });
+    ctx.queryClient.setQueryData(["activities"], [existingActivity], {
+      updatedAt: 1000,
+    });
+    const reads = vi.fn(async () => [existingActivity]);
     const stop = new QueryObserver(ctx.queryClient, {
       queryKey: ["activities"],
       queryFn: reads,
     }).subscribe(() => {});
 
     try {
-      const firstEdit = new MutationObserver(
+      const addOp = new MutationObserver(
         ctx.queryClient,
-        editActivityMutationOptions(ctx)
-      ).mutate({
-        id: "act-1",
-        record: {
-          date: "2026-05-01",
-          name: "Reading",
-          categoryId: "cat-rest",
-        },
-      });
-      await vi.waitFor(() => expect(resolveFirstEdit).toBeDefined());
+        addActivitiesMutationOptions(ctx)
+      ).mutate([
+        { date: "2026-05-02", name: "Running", categoryId: "cat-sports" },
+      ]);
+      await vi.waitFor(() => expect(resolveAdd).toBeDefined());
 
-      // Second edit finishes first and patches cache to Cycling
-      await new MutationObserver(
-        ctx.queryClient,
-        editActivityMutationOptions(ctx)
-      ).mutate({
-        id: "act-1",
-        record: {
-          date: "2026-05-01",
-          name: "Cycling",
-          categoryId: "cat-sports",
-        },
-      });
-      expect(reads).not.toHaveBeenCalled();
-
-      // Delayed first edit resolves — must refresh rather than clobber Cycling with Reading
-      resolveFirstEdit(new Response(null, { status: 204 }));
-      await firstEdit;
-
+      // Simulate an external refetch completing mid-write (advancing dataUpdatedAt)
+      await ctx.queryClient.refetchQueries({ queryKey: ["activities"] });
       expect(reads).toHaveBeenCalledTimes(1);
-      expect(
-        ctx.queryClient.getQueryData<ActivityRecordWithId[]>([
-          "activities",
-        ])?.[0].name
-      ).toBe("Cycling");
+
+      resolveAdd(
+        Response.json([{ id: "act-2", date: "2026-05-02", name: "Running" }])
+      );
+      await addOp;
+
+      expect(reads).toHaveBeenCalledTimes(2);
     } finally {
       stop();
       ctx.queryClient.clear();

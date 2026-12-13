@@ -3,7 +3,6 @@ import type {
   ActivityRecord,
   StoredActivityWithId,
 } from "../../../shared/types";
-import { validateActivityRecord } from "../../../shared/validators";
 import { enrichActivities } from "./queryOptions";
 import {
   getActivitiesQueryId,
@@ -15,216 +14,131 @@ type Refresh = (keys: readonly QueryKey[]) => Promise<void>;
 
 const activityQueries = [getActivitiesQueryId] as const;
 
-type ActivitiesSyncState = {
-  epoch: number;
-  lastPatchedRef: ActivityRecordWithId[] | undefined;
-};
-
-const activitiesSync = new WeakMap<QueryClient, ActivitiesSyncState>();
-
-function getSyncState(queryClient: QueryClient): ActivitiesSyncState {
-  let state = activitiesSync.get(queryClient);
-  if (!state) {
-    state = { epoch: 0, lastPatchedRef: undefined };
-    activitiesSync.set(queryClient, state);
-  }
-  return state;
-}
-
-export function noteActivitiesInvalidation(queryClient: QueryClient): void {
-  const state = getSyncState(queryClient);
-  state.epoch += 1;
-  state.lastPatchedRef = undefined;
-}
-
-export type ActivitiesWriteSnapshot = {
-  epoch: number;
-  dataRef: ActivityRecordWithId[] | undefined;
-  entryRef?: ActivityRecordWithId;
-};
-
-export function captureActivitiesSnapshot(
-  queryClient: QueryClient,
-  targetId?: string
-): ActivitiesWriteSnapshot {
-  const state = getSyncState(queryClient);
-  const dataRef =
-    queryClient.getQueryData<ActivityRecordWithId[]>(getActivitiesQueryId);
-  return {
-    epoch: state.epoch,
-    dataRef,
-    entryRef:
-      targetId !== undefined
-        ? dataRef?.find((entry) => entry.id === targetId)
-        : undefined,
-  };
-}
-
-type ActivitiesQueryStatus =
-  | { kind: "absent" }
-  | { kind: "must-refresh" }
-  | { kind: "ready"; activities: ActivityRecordWithId[] };
-
-function parseCreatedActivity(
-  value: unknown
-): StoredActivityWithId | undefined {
-  if (value === null || typeof value !== "object") return undefined;
+function isCreatedRecord(value: unknown): value is StoredActivityWithId {
+  if (value === null || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
-  if (typeof record.id !== "string" || record.id.length === 0) return undefined;
-  const validated = validateActivityRecord(record);
-  if (!validated.valid || !validated.data) return undefined;
-  return { id: record.id, ...validated.data };
+  return (
+    typeof record.id === "string" &&
+    record.id.length > 0 &&
+    typeof record.date === "string" &&
+    typeof record.name === "string"
+  );
 }
 
 export async function readCreatedActivities(
   response: Response
 ): Promise<StoredActivityWithId[] | undefined> {
-  const text = await response.text();
-  if (!text) return undefined;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
+  const parsed: unknown = await response.json().catch(() => undefined);
+  if (
+    !Array.isArray(parsed) ||
+    parsed.length === 0 ||
+    !parsed.every(isCreatedRecord)
+  ) {
     return undefined;
   }
-  if (!Array.isArray(parsed) || parsed.length === 0) return undefined;
-
-  const created: StoredActivityWithId[] = [];
-  for (const item of parsed) {
-    const validated = parseCreatedActivity(item);
-    if (!validated) return undefined;
-    created.push(validated);
-  }
-  return created;
-}
-
-function inspectActivitiesQuery(
-  queryClient: QueryClient,
-  snapshot: ActivitiesWriteSnapshot
-): ActivitiesQueryStatus {
-  if (queryClient.isFetching({ queryKey: getActivitiesQueryId }) > 0) {
-    return { kind: "must-refresh" };
-  }
-  const current =
-    queryClient.getQueryData<ActivityRecordWithId[]>(getActivitiesQueryId);
-  if (current === undefined) {
-    return { kind: "absent" };
-  }
-  const queryState = queryClient.getQueryState(getActivitiesQueryId);
-  const sync = getSyncState(queryClient);
-  if (
-    queryState?.isInvalidated ||
-    sync.epoch !== snapshot.epoch ||
-    (current !== snapshot.dataRef && current !== sync.lastPatchedRef)
-  ) {
-    return { kind: "must-refresh" };
-  }
-  return { kind: "ready", activities: current };
+  return parsed;
 }
 
 function getFreshCategories(queryClient: QueryClient): Category[] | undefined {
-  const categories = queryClient.getQueryData<Category[]>(getCategoriesQueryId);
-  if (categories === undefined) return undefined;
-  const state = queryClient.getQueryState(getCategoriesQueryId);
-  if (
-    state?.isInvalidated ||
-    queryClient.isFetching({ queryKey: getCategoriesQueryId }) > 0
-  ) {
+  const state = queryClient.getQueryState<Category[]>(getCategoriesQueryId);
+  if (!state?.data || state.isInvalidated || state.fetchStatus !== "idle") {
     return undefined;
   }
-  return categories;
+  return state.data;
 }
 
-function writeActivitiesPatch(
+export type ActivitiesBaseline = {
+  data: ActivityRecordWithId[] | undefined;
+  updatedAt: number | undefined;
+};
+
+export function readActivitiesBaseline(
+  queryClient: QueryClient
+): ActivitiesBaseline {
+  const state =
+    queryClient.getQueryState<ActivityRecordWithId[]>(getActivitiesQueryId);
+  return { data: state?.data, updatedAt: state?.dataUpdatedAt };
+}
+
+async function patchActivitiesQuery(
   queryClient: QueryClient,
-  updater: (current: ActivityRecordWithId[]) => ActivityRecordWithId[]
-): void {
-  const sync = getSyncState(queryClient);
-  queryClient.setQueryData<ActivityRecordWithId[]>(
-    getActivitiesQueryId,
-    (current) => {
-      if (current === undefined) return undefined;
-      const next = updater(current);
-      sync.lastPatchedRef = next;
-      return next;
-    }
-  );
+  baseline: ActivitiesBaseline,
+  refresh: Refresh,
+  update: (
+    current: ActivityRecordWithId[]
+  ) => ActivityRecordWithId[] | undefined
+): Promise<void> {
+  const state =
+    queryClient.getQueryState<ActivityRecordWithId[]>(getActivitiesQueryId);
+  if (!state) return;
+  if (state.data === undefined) {
+    if (state.fetchStatus === "fetching") await refresh(activityQueries);
+    return;
+  }
+  if (
+    state.isInvalidated ||
+    state.fetchStatus !== "idle" ||
+    state.dataUpdatedAt !== baseline.updatedAt ||
+    state.data !== baseline.data
+  ) {
+    await refresh(activityQueries);
+    return;
+  }
+  const next = update(state.data);
+  if (!next) {
+    await refresh(activityQueries);
+    return;
+  }
+  queryClient.setQueryData(getActivitiesQueryId, next);
 }
 
 export async function applyAddedActivities(
   queryClient: QueryClient,
   result: unknown,
   expectedCount: number,
-  snapshot: ActivitiesWriteSnapshot,
+  baseline: ActivitiesBaseline,
   refresh: Refresh
 ): Promise<void> {
-  const status = inspectActivitiesQuery(queryClient, snapshot);
-  if (status.kind === "absent") return;
-  if (status.kind === "must-refresh") {
-    await refresh(activityQueries);
-    return;
-  }
-
   const categories = getFreshCategories(queryClient);
-  if (
-    !categories ||
-    !Array.isArray(result) ||
-    result.length !== expectedCount
-  ) {
-    await refresh(activityQueries);
-    return;
-  }
-
-  const created = result as StoredActivityWithId[];
-  const added = enrichActivities(created, categories);
-  const addedIds = new Set(added.map((entry) => entry.id));
-  writeActivitiesPatch(queryClient, (current) => [
-    ...added,
-    ...current.filter((entry) => !addedIds.has(entry.id)),
-  ]);
+  await patchActivitiesQuery(queryClient, baseline, refresh, (current) => {
+    if (
+      !categories ||
+      !Array.isArray(result) ||
+      result.length !== expectedCount ||
+      !result.every(isCreatedRecord)
+    ) {
+      return undefined;
+    }
+    const added = enrichActivities(result, categories);
+    const addedIds = new Set(added.map((entry) => entry.id));
+    return [...added, ...current.filter((entry) => !addedIds.has(entry.id))];
+  });
 }
 
 export async function applyEditedActivity(
   queryClient: QueryClient,
   id: string,
   record: ActivityRecord,
-  snapshot: ActivitiesWriteSnapshot,
+  baseline: ActivitiesBaseline,
   refresh: Refresh
 ): Promise<void> {
-  const status = inspectActivitiesQuery(queryClient, snapshot);
-  if (status.kind === "absent") return;
-  if (status.kind === "must-refresh") {
-    await refresh(activityQueries);
-    return;
-  }
-
   const categories = getFreshCategories(queryClient);
-  const currentEntry = status.activities.find((entry) => entry.id === id);
-  if (!categories || !currentEntry || currentEntry !== snapshot.entryRef) {
-    await refresh(activityQueries);
-    return;
-  }
-
-  const [updated] = enrichActivities([{ id, ...record }], categories);
-  writeActivitiesPatch(queryClient, (current) =>
-    current.map((entry) => (entry.id === id ? updated : entry))
-  );
+  await patchActivitiesQuery(queryClient, baseline, refresh, (current) => {
+    if (!categories || !current.some((entry) => entry.id === id)) {
+      return undefined;
+    }
+    const [updated] = enrichActivities([{ id, ...record }], categories);
+    return current.map((entry) => (entry.id === id ? updated : entry));
+  });
 }
 
 export async function applyDeletedActivity(
   queryClient: QueryClient,
   id: string,
-  snapshot: ActivitiesWriteSnapshot,
+  baseline: ActivitiesBaseline,
   refresh: Refresh
 ): Promise<void> {
-  const status = inspectActivitiesQuery(queryClient, snapshot);
-  if (status.kind === "absent") return;
-  if (status.kind === "must-refresh") {
-    await refresh(activityQueries);
-    return;
-  }
-
-  writeActivitiesPatch(queryClient, (current) =>
+  await patchActivitiesQuery(queryClient, baseline, refresh, (current) =>
     current.some((entry) => entry.id === id)
       ? current.filter((entry) => entry.id !== id)
       : current
