@@ -54,10 +54,10 @@ export async function addActivity(
       };
     }
 
-    await database.addActivities(userId, validatedActivities);
+    const created = await database.addActivities(userId, validatedActivities);
     return {
       status: 200,
-      body: "Successfully added",
+      jsonBody: created,
     };
   } catch (err) {
     console.error("addActivity error:", err);

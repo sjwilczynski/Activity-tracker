@@ -1,10 +1,11 @@
 import { delay, http, HttpResponse } from "msw";
-import { validateActivityRecord } from "../../../../shared/validators";
-import type {
-  ActivityRecordServer,
-  ActivityRecordWithIdServer,
-} from "../../data/types";
-import { createMockActivity, mockActivities } from "../data/activities";
+import type { StoredActivityWithId } from "../../../../shared/types";
+import {
+  validateActivityBatch,
+  validateActivityRecord,
+} from "../../../../shared/validators";
+import type { ActivityRecordWithIdServer } from "../../data/types";
+import { mockActivities } from "../data/activities";
 import { getCategories } from "./categories";
 
 let activities = [...mockActivities];
@@ -64,12 +65,25 @@ export const activityHandlers = [
       return new HttpResponse(null, { status: 401 });
     }
 
-    const newActivities = (await request.json()) as ActivityRecordServer[];
-    const createdActivities: ActivityRecordWithIdServer[] = newActivities.map(
-      (activity) => createMockActivity({ ...activity })
-    );
-    activities = [...createdActivities, ...activities];
-    return new HttpResponse(null, { status: 200 });
+    const validation = validateActivityBatch(await request.json());
+    if (!validation.valid || !validation.data) {
+      return new HttpResponse(
+        validation.valid ? "Missing activities" : validation.error,
+        { status: 400 }
+      );
+    }
+
+    const created: StoredActivityWithId[] = validation.data.map((record) => ({
+      id: crypto.randomUUID(),
+      ...record,
+    }));
+    const stored: ActivityRecordWithIdServer[] = created.map((record) => ({
+      ...record,
+      categoryId: "",
+      active: true,
+    }));
+    activities = [...stored, ...activities];
+    return HttpResponse.json(created, { status: 200 });
   }),
 
   // PUT */api/activities/:id

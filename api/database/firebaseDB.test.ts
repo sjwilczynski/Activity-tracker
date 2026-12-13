@@ -14,6 +14,18 @@ function getNestedValue(path: string): unknown {
   return current ?? null;
 }
 
+function isServerIncrement(
+  value: unknown
+): value is { ".sv": { increment: number } } {
+  return (
+    value !== null &&
+    typeof value === "object" &&
+    ".sv" in value &&
+    typeof (value as { ".sv": { increment?: unknown } })[".sv"]?.increment ===
+      "number"
+  );
+}
+
 function setNestedValue(path: string, value: unknown): void {
   const parts = path.replace(/^\//, "").split("/");
   let current = store as Record<string, unknown>;
@@ -26,6 +38,10 @@ function setNestedValue(path: string, value: unknown): void {
   const lastKey = parts[parts.length - 1];
   if (value === null) {
     delete current[lastKey];
+  } else if (isServerIncrement(value)) {
+    const prev = current[lastKey];
+    const base = typeof prev === "number" ? prev : 0;
+    current[lastKey] = base + value[".sv"].increment;
   } else {
     current[lastKey] = value;
   }
@@ -34,11 +50,22 @@ function setNestedValue(path: string, value: unknown): void {
 let pushCounter = 0;
 let setCallCount = 0;
 let transactionCallCount = 0;
+let oncePaths: string[] = [];
+let simulateColdCache = false;
 
 function createMockRef(path: string): Record<string, unknown> {
   return {
     transaction: vi.fn(async (update: (value: unknown) => unknown) => {
       transactionCallCount++;
+      if (simulateColdCache) {
+        const speculative = update(null);
+        if (speculative === undefined) {
+          return {
+            committed: false,
+            snapshot: { val: () => structuredClone(getNestedValue(path)) },
+          };
+        }
+      }
       const value = update(structuredClone(getNestedValue(path)));
       if (value !== undefined) setNestedValue(path, value);
       return {
@@ -46,14 +73,17 @@ function createMockRef(path: string): Record<string, unknown> {
         snapshot: { val: () => structuredClone(getNestedValue(path)) },
       };
     }),
-    once: vi.fn(async () => ({
-      val: () => getNestedValue(path),
-      exists: () => getNestedValue(path) != null,
-      numChildren: () => {
-        const val = getNestedValue(path);
-        return val && typeof val === "object" ? Object.keys(val).length : 0;
-      },
-    })),
+    once: vi.fn(async () => {
+      oncePaths.push(path);
+      return {
+        val: () => getNestedValue(path),
+        exists: () => getNestedValue(path) != null,
+        numChildren: () => {
+          const val = getNestedValue(path);
+          return val && typeof val === "object" ? Object.keys(val).length : 0;
+        },
+      };
+    }),
     orderByChild: vi.fn(() => createMockRef(path)),
     limitToLast: vi.fn((n: number) => {
       const ref = createMockRef(path);
@@ -131,6 +161,8 @@ describe("firebaseDB", () => {
     pushCounter = 0;
     setCallCount = 0;
     transactionCallCount = 0;
+    oncePaths = [];
+    simulateColdCache = false;
   });
 
   describe("getActivities — enrichment", () => {
@@ -699,6 +731,29 @@ describe("firebaseDB", () => {
         timeSpent: 45,
       });
     });
+    it("returns created records with their generated IDs", async () => {
+      const created = await firebaseDB.addActivities(USER_ID, [
+        { date: "2024-06-15", name: "Yoga", timeSpent: 45 },
+        { date: "2024-06-16", name: "Running" },
+      ]);
+
+      expect(created).toEqual([
+        { id: "push-1", date: "2024-06-15", name: "Yoga", timeSpent: 45 },
+        { id: "push-2", date: "2024-06-16", name: "Running" },
+      ]);
+      const activities = getNestedValue(
+        `users/${USER_ID}/activity`
+      ) as ActivityMap;
+      expect(activities["push-1"]).toEqual({
+        date: "2024-06-15",
+        name: "Yoga",
+        timeSpent: 45,
+      });
+      expect(activities["push-2"]).toEqual({
+        date: "2024-06-16",
+        name: "Running",
+      });
+    });
   });
 
   describe("editActivity", () => {
@@ -807,15 +862,160 @@ describe("firebaseDB", () => {
       expect(count).toBe(0);
     });
 
-    it("returns the correct count", async () => {
+    it("backfills existing users once and reads only the counter node thereafter", async () => {
       seedActivities({
         act1: { date: "2024-01-01", name: "Running" },
         act2: { date: "2024-01-02", name: "Swimming" },
         act3: { date: "2024-01-03", name: "Cycling" },
       });
 
-      const count = await firebaseDB.getActivityCount(USER_ID);
-      expect(count).toBe(3);
+      const first = await firebaseDB.getActivityCount(USER_ID);
+      expect(first).toBe(3);
+      expect(getNestedValue(`users/${USER_ID}/activityCount`)).toBe(3);
+
+      oncePaths = [];
+      const second = await firebaseDB.getActivityCount(USER_ID);
+      expect(second).toBe(3);
+      expect(oncePaths).toEqual([`/users/${USER_ID}/activityCount`]);
+    });
+
+    it("stays accurate across add, delete, deleteByCategory, deleteAll, and import", async () => {
+      seedCategories({
+        catA: {
+          name: "Sports",
+          active: true,
+          description: "",
+          activityNames: ["Running", "Swimming"],
+        },
+        catB: {
+          name: "Wellness",
+          active: true,
+          description: "",
+          activityNames: ["Yoga"],
+        },
+      });
+      seedActivities({
+        act1: { date: "2024-01-01", name: "Running" },
+        act2: { date: "2024-01-02", name: "Yoga" },
+      });
+
+      // Backfill counter to 2
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(2);
+
+      // Simulate Firebase cold local cache on transactions
+      simulateColdCache = true;
+
+      // Add 2 -> 4
+      const created = await firebaseDB.addActivities(USER_ID, [
+        { date: "2024-01-03", name: "Swimming" },
+        { date: "2024-01-04", name: "Running" },
+      ]);
+      oncePaths = [];
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(4);
+      expect(oncePaths).toEqual([`/users/${USER_ID}/activityCount`]);
+
+      // Delete 1 -> 3
+      await firebaseDB.deleteActivity(USER_ID, created[0].id);
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(3);
+
+      // Failed delete does not decrement
+      await expect(
+        firebaseDB.deleteActivity(USER_ID, "nonexistent")
+      ).rejects.toThrow("Unable to find activity with id nonexistent");
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(3);
+
+      // Delete by category (2 Running entries) -> 1 (Yoga)
+      expect(await firebaseDB.deleteActivitiesByCategory(USER_ID, "catA")).toBe(
+        2
+      );
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(1);
+
+      // Delete all -> 0
+      await firebaseDB.deleteAllActivities(USER_ID);
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(0);
+
+      // Import 3 -> 3 (and does not leak into getUserData)
+      await firebaseDB.setUserData(USER_ID, {
+        activities: {
+          a: { date: "2024-02-01", name: "Running" },
+          b: { date: "2024-02-02", name: "Swimming" },
+          c: { date: "2024-02-03", name: "Yoga" },
+        },
+        categories: {},
+        preferences: {
+          groupByCategory: true,
+          funAnimations: true,
+          isLightTheme: true,
+        },
+      });
+      oncePaths = [];
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(3);
+      expect(oncePaths).toEqual([`/users/${USER_ID}/activityCount`]);
+      expect(await firebaseDB.getUserData(USER_ID)).not.toHaveProperty(
+        "activityCount"
+      );
+    });
+
+    it("leaves an uninitialized counter absent on delete so next count backfills accurately", async () => {
+      seedActivities({
+        act1: { date: "2024-01-01", name: "Running" },
+        act2: { date: "2024-01-02", name: "Swimming" },
+        act3: { date: "2024-01-03", name: "Cycling" },
+      });
+
+      simulateColdCache = true;
+      await firebaseDB.deleteActivity(USER_ID, "act1");
+
+      expect(getNestedValue(`users/${USER_ID}/activityCount`)).toBeNull();
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(2);
+    });
+
+    it("backfills counter before atomic increment when addActivities runs on an existing user", async () => {
+      seedActivities({
+        act1: { date: "2024-01-01", name: "Running" },
+        act2: { date: "2024-01-02", name: "Swimming" },
+      });
+
+      simulateColdCache = true;
+      await firebaseDB.addActivities(USER_ID, [
+        { date: "2024-01-03", name: "Cycling" },
+      ]);
+
+      expect(getNestedValue(`users/${USER_ID}/activityCount`)).toBe(3);
+      oncePaths = [];
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(3);
+      expect(oncePaths).toEqual([`/users/${USER_ID}/activityCount`]);
+    });
+
+    it("does not double-decrement when deleteActivitiesByCategory runs twice for the same category", async () => {
+      seedCategories({
+        catA: {
+          name: "Sports",
+          active: true,
+          description: "",
+          activityNames: ["Running"],
+        },
+        catB: {
+          name: "Wellness",
+          active: true,
+          description: "",
+          activityNames: ["Yoga"],
+        },
+      });
+      seedActivities({
+        act1: { date: "2024-01-01", name: "Running" },
+        act2: { date: "2024-01-02", name: "Yoga" },
+      });
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(2);
+
+      simulateColdCache = true;
+      const [first, second] = await Promise.all([
+        firebaseDB.deleteActivitiesByCategory(USER_ID, "catA"),
+        firebaseDB.deleteActivitiesByCategory(USER_ID, "catA"),
+      ]);
+
+      expect(first + second).toBe(1);
+      expect(await firebaseDB.getActivityCount(USER_ID)).toBe(1);
     });
   });
 

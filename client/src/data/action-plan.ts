@@ -1,3 +1,4 @@
+import type { QueryClient } from "@tanstack/react-query";
 import { validateImportData, type BackupData } from "../../../shared/backup";
 import type { Category } from "../../../shared/types";
 import {
@@ -12,7 +13,14 @@ import {
   validateRenameBody,
   type ValidationResult,
 } from "../../../shared/validators";
-import type { WriteStep } from "./mutation-write";
+import {
+  applyAddedActivities,
+  applyDeletedActivity,
+  applyEditedActivity,
+  captureActivitiesSnapshot,
+  readCreatedActivities,
+} from "./activity-query-updates";
+import type { WritePlan, WriteStep } from "./mutation-write";
 import {
   getActivitiesQueryId,
   getCategoriesQueryId,
@@ -36,45 +44,76 @@ function pathId(id: string) {
 }
 
 export function addActivitiesPlan(
-  records: ActivityRecordServer[]
-): WriteStep[] {
-  validated(validateActivityBatch(records));
-  return [
-    {
-      path: "/api/activities",
-      method: "POST",
-      body: records,
-      invalidates: activityQueries,
-    },
-  ];
+  records: ActivityRecordServer[],
+  queryClient: QueryClient
+): WritePlan {
+  const validatedRecords = validated(validateActivityBatch(records));
+  const snapshot = captureActivitiesSnapshot(queryClient);
+  return {
+    steps: [
+      {
+        path: "/api/activities",
+        method: "POST",
+        body: validatedRecords,
+        invalidates: activityQueries,
+      },
+    ],
+    readResponse: readCreatedActivities,
+    reconcile: (client, result, refresh) =>
+      applyAddedActivities(
+        client,
+        result,
+        validatedRecords.length,
+        snapshot,
+        refresh
+      ),
+  };
 }
 
-export function editActivityPlan({
-  id,
-  record,
-}: {
-  id: string;
-  record: ActivityRecordServer;
-}): WriteStep[] {
-  validated(validateActivityRecord(record));
-  return [
-    {
-      path: `/api/activities/${pathId(id)}`,
-      method: "PUT",
-      body: record,
-      invalidates: activityQueries,
-    },
-  ];
+export function editActivityPlan(
+  {
+    id,
+    record,
+  }: {
+    id: string;
+    record: ActivityRecordServer;
+  },
+  queryClient: QueryClient
+): WritePlan {
+  const validatedRecord = validated(validateActivityRecord(record));
+  const encodedId = pathId(id);
+  const snapshot = captureActivitiesSnapshot(queryClient, id);
+  return {
+    steps: [
+      {
+        path: `/api/activities/${encodedId}`,
+        method: "PUT",
+        body: validatedRecord,
+        invalidates: activityQueries,
+      },
+    ],
+    reconcile: (client, _result, refresh) =>
+      applyEditedActivity(client, id, validatedRecord, snapshot, refresh),
+  };
 }
 
-export function deleteActivityPlan(id: string): WriteStep[] {
-  return [
-    {
-      path: `/api/activities/${pathId(id)}`,
-      method: "DELETE",
-      invalidates: activityQueries,
-    },
-  ];
+export function deleteActivityPlan(
+  id: string,
+  queryClient: QueryClient
+): WritePlan {
+  const encodedId = pathId(id);
+  const snapshot = captureActivitiesSnapshot(queryClient, id);
+  return {
+    steps: [
+      {
+        path: `/api/activities/${encodedId}`,
+        method: "DELETE",
+        invalidates: activityQueries,
+      },
+    ],
+    reconcile: (client, _result, refresh) =>
+      applyDeletedActivity(client, id, snapshot, refresh),
+  };
 }
 
 export function deleteAllActivitiesPlan(): WriteStep[] {

@@ -14,6 +14,8 @@ export type ActivityRecord = {
   timeSpent?: number;
 };
 
+export type StoredActivityWithId = ActivityRecord & { id: string };
+
 export type ActivityMap = Record<string, ActivityRecord>;
 
 /** Returned by getActivities — enriched with computed categoryId + active */

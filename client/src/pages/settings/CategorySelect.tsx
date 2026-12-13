@@ -1,10 +1,7 @@
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select";
 import type { Category } from "../../data";
 
 export function CategorySelect({
@@ -13,29 +10,39 @@ export function CategorySelect({
   onValueChange,
   className,
   disabled,
+  ariaLabel = "Select category",
 }: {
   categoryId: string | undefined;
   categories: Category[];
   onValueChange: (value: string) => void;
   className?: string;
   disabled?: boolean;
+  ariaLabel?: string;
 }) {
+  const selectedValue =
+    categoryId && categories.some((cat) => cat.id === categoryId)
+      ? categoryId
+      : "";
+
   return (
-    <Select
-      value={categoryId ?? ""}
-      onValueChange={onValueChange}
+    <NativeSelect
+      value={selectedValue}
+      onChange={(e) => {
+        if (e.target.value) onValueChange(e.target.value);
+      }}
       disabled={disabled}
+      wrapperClassName={className}
+      className="w-full"
+      aria-label={ariaLabel}
     >
-      <SelectTrigger className={className}>
-        <SelectValue placeholder="Select category" />
-      </SelectTrigger>
-      <SelectContent>
-        {categories.map((cat) => (
-          <SelectItem key={cat.id} value={cat.id}>
-            {cat.name} ({cat.active ? "active" : "inactive"})
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+      <NativeSelectOption value="" disabled>
+        Select category
+      </NativeSelectOption>
+      {categories.map((cat) => (
+        <NativeSelectOption key={cat.id} value={cat.id}>
+          {cat.name} ({cat.active ? "active" : "inactive"})
+        </NativeSelectOption>
+      ))}
+    </NativeSelect>
   );
 }

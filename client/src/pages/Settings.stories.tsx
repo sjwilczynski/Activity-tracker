@@ -93,6 +93,16 @@ export const ActivityNamesTab: Story = {
 
     // Add Activity Name button should be present
     await expect(canvas.getByText("Add Activity Name")).toBeInTheDocument();
+
+    // Native category dropdown reassigns an activity name
+    const runningSelect = canvas.getByRole("combobox", {
+      name: /category for running/i,
+    });
+    await expect(runningSelect).toHaveValue("cat-sports");
+    await userEvent.selectOptions(runningSelect, "cat-wellness");
+    await waitFor(async () => {
+      await expect(runningSelect).toHaveValue("cat-wellness");
+    });
   },
 };
 
