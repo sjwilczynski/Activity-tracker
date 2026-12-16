@@ -159,7 +159,7 @@ export const EmptyCategoriesSettingsLink: Story = {
 
     await step("Skip onboarding and open Activity name combobox", async () => {
       await userEvent.click(
-        canvas.getByRole("button", { name: /skip for now/i })
+        await canvas.findByRole("button", { name: /skip for now/i })
       );
       const combobox = await canvas.findByRole("combobox", {
         name: /activity name/i,

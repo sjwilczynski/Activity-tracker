@@ -237,7 +237,7 @@ test.describe("Full app navigation", () => {
   test("adds, edits, and deletes activities without refetching history", async ({
     page,
   }) => {
-    await expect(page.getByText("Recent Activities")).toBeVisible();
+    await expect(page.getByText("Recent log")).toBeVisible();
     const activityGets: string[] = [];
     page.on("request", (request) => {
       if (
@@ -252,7 +252,7 @@ test.describe("Full app navigation", () => {
     await page.getByRole("combobox", { name: /activity name/i }).click();
     await page.getByRole("option", { name: /running/i }).click();
     await page.getByRole("button", { name: /log activity/i }).click();
-    await expect(page.getByText(/activity added successfully/i)).toBeVisible();
+    await expect(page.getByText(/logged running for/i).first()).toBeVisible();
 
     // Navigate to Activity List, edit and delete the newly added row
     await page.getByRole("link", { name: /activity list/i }).click();
