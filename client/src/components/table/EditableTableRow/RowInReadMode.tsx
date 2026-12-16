@@ -1,8 +1,9 @@
+import { format } from "date-fns";
 import { Trash2 } from "lucide-react";
 import type { ActivityRecordWithId } from "../../../data";
 import { useDeleteActivity } from "../../../data/mutations";
 import { useFeedbackToast } from "../../../hooks/useFeedbackToast";
-import { formatDate, getActivityIcon } from "../../../utils/activity-icons";
+import { getActivityGlyph } from "../../../utils/activity-appearance";
 import { cn } from "../../../utils/cn";
 import { getActivityColor } from "../../../utils/colors";
 import { CategoryBadge } from "../../CategoryBadge";
@@ -64,7 +65,7 @@ export const RowInReadMode = ({
         className="flex size-9 shrink-0 items-center justify-center rounded-full"
         style={{ backgroundColor: `${color}18`, color }}
       >
-        {getActivityIcon(record.name)}
+        {getActivityGlyph(record.name, record.active)}
       </div>
 
       <div className="flex-1 min-w-0">
@@ -80,11 +81,11 @@ export const RowInReadMode = ({
       </div>
 
       <span className="text-sm text-muted-foreground shrink-0">
-        {formatDate(record.date)}
+        {format(record.date, "MMM d, yyyy")}
       </span>
 
       <span className="text-sm text-muted-foreground w-16 text-right hidden lg:block">
-        {record.timeSpent ? `${record.timeSpent} min` : ""}
+        {record.timeSpent !== undefined ? `${record.timeSpent} min` : ""}
       </span>
 
       <div className="w-20 hidden sm:flex justify-center">

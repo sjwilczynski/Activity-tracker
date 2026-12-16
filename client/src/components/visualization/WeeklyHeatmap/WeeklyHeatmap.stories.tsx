@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { addDays, startOfWeek, subWeeks } from "date-fns";
-import { expect, within } from "storybook/test";
-import { HeatmapLegend } from "./HeatmapLegend";
+import { expect, userEvent, within } from "storybook/test";
 import {
   buildWeeklyHeatmap,
   type HeatmapActivity,
@@ -55,11 +54,8 @@ const buckets = buildWeeklyHeatmap(seededActivities(), {
 
 function HeatmapPreview() {
   return (
-    <div className="max-w-2xl rounded-lg border bg-card p-4">
-      <WeeklyHeatmap buckets={buckets} />
-      <div className="mt-3 flex justify-end">
-        <HeatmapLegend />
-      </div>
+    <div className="max-w-4xl rounded-lg border bg-card p-4">
+      <WeeklyHeatmap buckets={buckets} showFooter />
     </div>
   );
 }
@@ -76,39 +72,38 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    // Exactly 52 week cells render (one focusable button per week).
+    // Exactly 52 week cells render.
     const cells = canvas.getAllByRole("button");
     await expect(cells).toHaveLength(52);
 
-    // The known busy week has the expected level and accessible label.
+    // Roving tabindex exposes a single keyboard Tab stop into the heatmap.
+    const tabbableCells = cells.filter(
+      (cell) => cell.getAttribute("tabindex") === "0"
+    );
+    await expect(tabbableCells).toHaveLength(1);
+
+    // The known busy week has the expected accessible label and updates the footer on arrow navigation.
     const busyWeek = canvas.getByRole("button", {
       name: "Week of Jun 10, 2024: 6 activities",
     });
-    await expect(busyWeek).toHaveAttribute("data-level", "3");
+    await expect(busyWeek).toHaveAttribute("aria-pressed", "true");
 
-    // Empty weeks (level 0) render HOLLOW — transparent fill — so they stay
-    // clearly distinct from level 1; active weeks are filled.
-    const emptyCells = cells.filter(
-      (cell) => cell.getAttribute("data-level") === "0"
-    );
-    await expect(emptyCells.length).toBeGreaterThan(0);
-    for (const cell of emptyCells) {
-      await expect((cell as HTMLElement).style.backgroundColor).toBe(
-        "transparent"
-      );
-      // The hollow ring is a border, not an inline box-shadow — otherwise it
-      // would override the Tailwind focus-visible:ring-* and hide the keyboard
-      // focus indicator on empty cells.
-      await expect((cell as HTMLElement).style.boxShadow).toBe("");
-      await expect((cell as HTMLElement).style.border).not.toBe("");
-    }
-    await expect((busyWeek as HTMLElement).style.backgroundColor).not.toBe(
-      "transparent"
-    );
+    // ArrowLeft moves keyboard focus and selection to the previous week.
+    busyWeek.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    const prevWeek = canvas.getByRole("button", {
+      name: "Week of Jun 3, 2024: 2 activities",
+    });
+    await expect(prevWeek).toHaveFocus();
+    await expect(prevWeek).toHaveAttribute("tabindex", "0");
+    await expect(prevWeek).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByText(/2 active entries/i)).toBeInTheDocument();
 
-    // The legend is present.
+    // The legend is present with explicit bucket thresholds.
     await expect(canvas.getByText("Less")).toBeInTheDocument();
     await expect(canvas.getByText("More")).toBeInTheDocument();
+    await expect(canvas.getByText("1–2")).toBeInTheDocument();
+    await expect(canvas.getByText("7+")).toBeInTheDocument();
 
     // The group is described by the screen-reader summary (aria-describedby).
     const group = canvas.getByRole("group", {

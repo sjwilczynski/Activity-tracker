@@ -1,25 +1,20 @@
 import type { Intensity } from "../data/types";
-import { intensityLabels, intensityStyles } from "../utils/intensity";
+import { cn } from "../utils/cn";
+import { intensityBadgeClassNames, intensityLabels } from "../utils/intensity";
 
 export function IntensityBadge({ intensity }: { intensity: string }) {
   const key = intensity as Intensity;
-  const style = intensityStyles[key];
+  const badgeClassName = intensityBadgeClassNames[key];
   const label = intensityLabels[key];
-  if (!style || !label) return null;
+  if (!badgeClassName || !label) return null;
   return (
-    <>
-      <span
-        className="text-[10px] font-bold px-2 py-0.5 rounded-full dark:hidden"
-        style={{ backgroundColor: style.bg, color: style.text }}
-      >
-        {label}
-      </span>
-      <span
-        className="text-[10px] font-bold px-2 py-0.5 rounded-full hidden dark:inline"
-        style={{ backgroundColor: style.darkBg, color: style.darkText }}
-      >
-        {label}
-      </span>
-    </>
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold leading-tight",
+        badgeClassName
+      )}
+    >
+      {label}
+    </span>
   );
 }

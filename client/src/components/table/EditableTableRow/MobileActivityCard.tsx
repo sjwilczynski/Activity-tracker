@@ -1,6 +1,7 @@
+import { format } from "date-fns";
 import { Trash2 } from "lucide-react";
 import type { ActivityRecordWithId } from "../../../data";
-import { formatDate, getActivityIcon } from "../../../utils/activity-icons";
+import { getActivityGlyph } from "../../../utils/activity-appearance";
 import { cn } from "../../../utils/cn";
 import { getActivityColor } from "../../../utils/colors";
 import { CategoryBadge } from "../../CategoryBadge";
@@ -38,7 +39,7 @@ export const MobileActivityCard = ({
             className="flex size-9 shrink-0 items-center justify-center rounded-full"
             style={{ backgroundColor: `${color}18`, color }}
           >
-            {getActivityIcon(record.name)}
+            {getActivityGlyph(record.name, record.active)}
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -49,8 +50,10 @@ export const MobileActivityCard = ({
               )}
             </div>
             <p className="text-sm text-muted-foreground">
-              {formatDate(record.date)}
-              {record.timeSpent ? ` • ${record.timeSpent} min` : ""}
+              {format(record.date, "MMM d, yyyy")}
+              {record.timeSpent !== undefined
+                ? ` • ${record.timeSpent} min`
+                : ""}
             </p>
             {record.description && (
               <p className="text-xs text-muted-foreground line-clamp-2 mt-1">

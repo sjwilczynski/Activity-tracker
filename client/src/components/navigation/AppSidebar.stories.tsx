@@ -69,11 +69,11 @@ export const MobileDrawerOpen: Story = {
     });
     await userEvent.click(toggleButton);
 
-    const sidebar = await screen.findByRole("heading", {
-      name: "Activity Tracker",
-      level: 2,
+    const nav = await screen.findByRole("navigation", {
+      name: "Primary",
     });
-    await expect(sidebar).toBeInTheDocument();
+    await expect(nav).toBeInTheDocument();
+    await expect(screen.getByText("Activity Tracker")).toBeInTheDocument();
     await expect(screen.getByText("Charts")).toBeInTheDocument();
     await expect(screen.getByText("Activity List")).toBeInTheDocument();
     await expect(screen.getByText("Settings")).toBeInTheDocument();

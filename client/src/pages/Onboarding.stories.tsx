@@ -138,9 +138,13 @@ export const SkipOnboarding: Story = {
           canvas.queryByText(/welcome! set up your activities/i)
         ).not.toBeInTheDocument();
       });
-      // Normal dashboard content shown
-      await expect(canvas.getByText("Total Activities")).toBeInTheDocument();
-      await expect(canvas.getByText("Recent Activities")).toBeInTheDocument();
+      // Normal dashboard content shown (focused empty state)
+      await expect(
+        canvas.getByRole("heading", { name: /log your first activity/i })
+      ).toBeInTheDocument();
+      await expect(
+        canvas.getByRole("heading", { name: /recent log/i })
+      ).toBeInTheDocument();
     });
   },
 };

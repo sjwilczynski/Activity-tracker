@@ -37,17 +37,30 @@ export const Default: Story = {
       await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
-    await expect(canvas.getByText(/welcome/i)).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { level: 1, name: /welcome/i })
+    ).toBeInTheDocument();
     await expect(
       canvas.getByRole("button", { name: /log activity/i })
     ).toBeInTheDocument();
-    // Stat cards are shown
-    await expect(canvas.getByText("Total Activities")).toBeInTheDocument();
-    await expect(canvas.getByText("Last 7 Days")).toBeInTheDocument();
-    await expect(canvas.getByText("Last 30 Days")).toBeInTheDocument();
-    await expect(canvas.getByText("Last Activity")).toBeInTheDocument();
-    // Recent activities section
-    await expect(canvas.getByText("Recent Activities")).toBeInTheDocument();
+    // Momentum stats strip in header
+    await expect(canvas.getByText("Last 7 days")).toBeInTheDocument();
+    await expect(canvas.getByText("Weekly streak")).toBeInTheDocument();
+    await expect(canvas.getByText("Last 30 days")).toBeInTheDocument();
+    await expect(canvas.getByText("All time")).toBeInTheDocument();
+    // Catch-up strip + heatmap + recent log sections
+    await expect(
+      canvas.getByRole("group", { name: /past 14 days/i })
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", {
+        level: 2,
+        name: /weekly activity heatmap/i,
+      })
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { level: 2, name: /recent log/i })
+    ).toBeInTheDocument();
   },
 };
 
@@ -87,21 +100,22 @@ export const NoActivities: Story = {
     });
 
     await expect(
+      canvas.getByRole("heading", { name: /log your first activity/i })
+    ).toBeInTheDocument();
+    await expect(
       canvas.getByText(/no activities logged yet/i)
     ).toBeInTheDocument();
     await expect(
       canvas.getByRole("button", { name: /log activity/i })
     ).toBeInTheDocument();
-    // Stat cards show 0 values and "None" for last activity
-    await waitFor(async () => {
-      const zeros = canvas.getAllByText("0");
-      await expect(zeros.length).toBeGreaterThanOrEqual(1);
-    });
-    await expect(canvas.getByText("None")).toBeInTheDocument();
+    // Empty state hides the 52-week heatmap to keep first-time logging focused.
+    await expect(
+      canvas.queryByRole("heading", { name: /weekly activity heatmap/i })
+    ).not.toBeInTheDocument();
   },
 };
 
-export const SubmitNewActivity: Story = {
+export const OneTapQuickLogAndUndo: Story = {
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
 
@@ -109,20 +123,77 @@ export const SubmitNewActivity: Story = {
       await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
-    await step("Fill and submit activity form", async () => {
-      await selectActivity(canvas, "Running");
+    // Mocked today is Feb 12; latest activity is Feb 10 -> starts on Feb 11.
+    await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-11");
+    await expect(
+      canvas.getByRole("button", { name: /sunday, feb 11: not logged/i })
+    ).toBeInTheDocument();
 
-      const submitBtn = canvas.getByRole("button", { name: /log activity/i });
-      await waitFor(async () => {
-        await expect(submitBtn).toBeEnabled();
-      });
-      await userEvent.click(submitBtn);
-    });
+    await step(
+      "Tap frequent activity chip to log, update strip, and advance to Feb 12",
+      async () => {
+        await userEvent.click(canvas.getByRole("button", { name: "Running" }));
+
+        await waitFor(async () => {
+          await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-12");
+        });
+        await expect(
+          await canvas.findByRole("button", {
+            name: /sunday, feb 11: running/i,
+          })
+        ).toBeInTheDocument();
+      }
+    );
+
+    await step(
+      "Click Undo to remove the new entry from history and step back to Feb 11",
+      async () => {
+        const undoBtn = await canvas.findByRole("button", { name: /undo/i });
+        await userEvent.click(undoBtn);
+
+        await waitFor(async () => {
+          await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-11");
+        });
+        await expect(
+          await canvas.findByRole("button", {
+            name: /sunday, feb 11: not logged/i,
+          })
+        ).toBeInTheDocument();
+        await waitFor(async () => {
+          await expect(
+            screen.getByText(/removed running/i)
+          ).toBeInTheDocument();
+        });
+      }
+    );
+  },
+};
+
+export const CatchUpDayStepper: Story = {
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
 
     await waitFor(async () => {
-      await expect(
-        screen.getByText(/activity added successfully/i)
-      ).toBeInTheDocument();
+      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+
+    await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-11");
+
+    await step(
+      "Skip day advances to Today (Feb 12) and disables further skipping",
+      async () => {
+        const skipBtn = canvas.getByRole("button", { name: /skip day/i });
+        await userEvent.click(skipBtn);
+        await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-12");
+        await expect(skipBtn).toBeDisabled();
+      }
+    );
+
+    await step("Prev moves back to Feb 11", async () => {
+      await userEvent.click(
+        canvas.getByRole("button", { name: /previous day/i })
+      );
+      await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-11");
     });
   },
 };
@@ -135,7 +206,7 @@ export const WithLastActivity: Story = {
           return HttpResponse.json([
             {
               id: "test-1",
-              date: "2024-06-15",
+              date: "2024-02-05",
               name: "Morning Yoga",
               active: true,
             },
@@ -152,158 +223,13 @@ export const WithLastActivity: Story = {
       await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
-    // Activity name appears in both stat card and recent activities list
-    const yogaMatches = canvas.getAllByText(/morning yoga/i);
-    await expect(yogaMatches.length).toBeGreaterThanOrEqual(1);
-    const dateMatches = canvas.getAllByText(/jun 15, 2024/i);
-    await expect(dateMatches.length).toBeGreaterThanOrEqual(1);
-  },
-};
-
-export const SubmitServerError: Story = {
-  parameters: {
-    msw: {
-      handlers: [
-        // Override POST to return 500, keep default GET handlers for activities + categories
-        http.post("*/api/activities", async () => {
-          await delay(100);
-          return new HttpResponse(null, { status: 500 });
-        }),
-        ...defaultHandlers,
-      ],
-    },
-  },
-  play: async ({ canvasElement, step }) => {
-    const canvas = within(canvasElement);
-
-    await waitFor(async () => {
-      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
-    });
-
-    await step("Fill and submit activity form", async () => {
-      await selectActivity(canvas, "Running");
-
-      const submitBtn = canvas.getByRole("button", { name: /log activity/i });
-      await waitFor(async () => {
-        await expect(submitBtn).toBeEnabled();
-      });
-      await userEvent.click(submitBtn);
-    });
-
-    await step("Verify error toast appears", async () => {
-      await waitFor(async () => {
-        await expect(
-          screen.getByText(/failed to add activity/i)
-        ).toBeInTheDocument();
-      });
-    });
-  },
-};
-
-export const AddWithDetailsInteraction: Story = {
-  play: async ({ canvasElement, step }) => {
-    const canvas = within(canvasElement);
-
-    await waitFor(async () => {
-      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
-    });
-
-    await step("Open the Add with Details dialog", async () => {
-      await userEvent.click(
-        canvas.getByRole("button", { name: /add with details/i })
-      );
-      await waitFor(async () => {
-        await expect(
-          screen.getByRole("heading", { name: /log activity with details/i })
-        ).toBeInTheDocument();
-      });
-    });
-
-    await step("Use the suggested next activity date", async () => {
-      const dialog = within(screen.getByRole("dialog"));
-      await expect(dialog.getByLabelText("Date")).toHaveValue("2024-02-11");
-    });
-
-    await step("Select an activity", async () => {
-      const combobox = screen.getByRole("combobox", {
-        name: /activity name/i,
-      });
-      await userEvent.click(combobox);
-      const searchInput =
-        await screen.findByPlaceholderText(/search activities/i);
-      await userEvent.type(searchInput, "Running");
-      const option = await screen.findByRole("option", {
-        name: /running/i,
-      });
-      await userEvent.click(option);
-    });
-
-    await step("Select intensity Low", async () => {
-      const intensityTrigger = screen.getByRole("combobox", {
-        name: /intensity/i,
-      });
-      await userEvent.click(intensityTrigger);
-      const lowOption = await screen.findByRole("option", { name: /low/i });
-      await userEvent.click(lowOption);
-      // Select now retains its modal layer through the exit animation.
-      await waitFor(async () => {
-        await expect(
-          screen.queryByRole("listbox", { hidden: true })
-        ).not.toBeInTheDocument();
-      });
-    });
-
-    await step("Fill time spent and description", async () => {
-      const timeInput = screen.getByLabelText("Time Spent");
-      await userEvent.type(timeInput, "30");
-
-      const descriptionInput = screen.getByLabelText("Description");
-      await userEvent.type(descriptionInput, "Test description");
-    });
-
-    await step("Submit and verify success", async () => {
-      await userEvent.click(
-        screen.getByRole("button", { name: /log activity/i })
-      );
-
-      await waitFor(async () => {
-        await expect(
-          screen.getByText(/activity logged successfully/i)
-        ).toBeInTheDocument();
-      });
-
-      await waitFor(async () => {
-        await expect(
-          screen.queryByRole("heading", { name: /log activity with details/i })
-        ).not.toBeInTheDocument();
-      });
-    });
-
-    await step(
-      "Reopen after success with fresh detailed defaults",
-      async () => {
-        const trigger = canvas.getByRole("button", {
-          name: /add with details/i,
-        });
-        await waitFor(async () => {
-          await expect(trigger).toHaveFocus();
-        });
-        await userEvent.click(trigger);
-        const dialog = within(await screen.findByRole("dialog"));
-        await expect(dialog.getByLabelText("Date")).toHaveValue("2024-02-12");
-        await expect(
-          dialog.getByRole("combobox", { name: /activity name/i })
-        ).toHaveTextContent("Search activities...");
-        await expect(
-          dialog.getByRole("combobox", { name: /intensity/i })
-        ).toHaveTextContent("None");
-        await expect(dialog.getByLabelText("Time Spent")).toHaveValue(null);
-        await expect(dialog.getByLabelText("Description")).toHaveValue("");
-        await expect(
-          dialog.getByRole("button", { name: /log activity/i })
-        ).toBeEnabled();
-      }
+    await expect(
+      canvas.getAllByText(/morning yoga/i).length
+    ).toBeGreaterThanOrEqual(1);
+    await expect(canvas.getAllByText(/feb 5/i).length).toBeGreaterThanOrEqual(
+      1
     );
+    await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-06");
   },
 };
 
@@ -315,15 +241,12 @@ export const RecentActivitiesShowDetails: Story = {
       await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
-    // Running activity has intensity: "high" which maps to "Intense"
-    // IntensityBadge renders two spans (light + dark mode), so use getAllByText
+    // Running has intensity "high" -> single IntensityBadge span ("Intense")
     const intenseBadges = canvas.getAllByText("Intense");
     await expect(intenseBadges.length).toBeGreaterThanOrEqual(1);
-
-    // Running's timeSpent is 45
-    await expect(canvas.getByText("• 45 min")).toBeInTheDocument();
-
-    // Running's description
+    await expect(canvas.getAllByText("45 min").length).toBeGreaterThanOrEqual(
+      1
+    );
     await expect(
       canvas.getByText(/morning run in the park/i)
     ).toBeInTheDocument();
@@ -340,39 +263,31 @@ export const FormResetAfterSubmit: Story = {
 
     await step("Fill the form with activity data", async () => {
       await selectActivity(canvas, "Running");
-    });
-
-    await step("Verify form is filled", async () => {
-      const combobox = canvas.getByRole("combobox", {
-        name: /activity name/i,
-      });
-      await expect(combobox).toHaveTextContent("Running");
+      await expect(
+        canvas.getByRole("combobox", { name: /activity name/i })
+      ).toHaveTextContent("Running");
     });
 
     await step("Submit the form", async () => {
-      const submitBtn = canvas.getByRole("button", { name: /log activity/i });
-      await waitFor(async () => {
-        await expect(submitBtn).toBeEnabled();
-      });
-      await userEvent.click(submitBtn);
+      await userEvent.click(
+        canvas.getByRole("button", { name: /log activity/i })
+      );
     });
 
-    await step("Verify success message appears", async () => {
-      await waitFor(async () => {
-        await expect(
-          screen.getByText(/activity added successfully/i)
-        ).toBeInTheDocument();
-      });
-    });
-
-    await step("Verify form is reset after successful submission", async () => {
-      const combobox = canvas.getByRole("combobox", {
-        name: /activity name/i,
-      });
-      await waitFor(async () => {
-        await expect(combobox).toHaveTextContent("Search activities...");
-      });
-    });
+    await step(
+      "Verify inline status badge, reset combobox, and advanced date",
+      async () => {
+        await expect(await canvas.findByRole("status")).toHaveTextContent(
+          /logged running for feb 11/i
+        );
+        await waitFor(async () => {
+          await expect(
+            canvas.getByRole("combobox", { name: /activity name/i })
+          ).toHaveTextContent("Search activities...");
+        });
+        await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-12");
+      }
+    );
   },
 };
 
@@ -389,9 +304,13 @@ export const DarkMode: Story = {
       await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
     });
 
-    await expect(canvas.getByText(/welcome/i)).toBeInTheDocument();
-    await expect(canvas.getByText("Total Activities")).toBeInTheDocument();
-    await expect(canvas.getByText("Recent Activities")).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { level: 1, name: /welcome/i })
+    ).toBeInTheDocument();
+    await expect(canvas.getByText("Last 7 days")).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { level: 2, name: /recent log/i })
+    ).toBeInTheDocument();
   },
 };
 
@@ -413,8 +332,6 @@ export const FuzzySearch: Story = {
     await step(
       "Browsing (empty query) keeps the category headings for context",
       async () => {
-        // The activities are grouped under their category headings while the
-        // user is just browsing the full list.
         await expect(
           document.querySelectorAll("[cmdk-group-heading]").length
         ).toBeGreaterThan(0);
@@ -424,10 +341,6 @@ export const FuzzySearch: Story = {
     await step(
       "Substitution typo surfaces the right activity (guards the edit-distance path)",
       async () => {
-        // "Runninh" substitutes the trailing 'g' with 'h'. This is NOT an
-        // in-order subsequence of "Running", so cmdk's default filter scores it
-        // 0 and would hide it. Only fuzzyFilter's edit-distance fallback matches
-        // it — so this assertion fails if that fallback regresses.
         await userEvent.type(searchInput, "Runninh");
         await waitFor(async () => {
           await expect(
@@ -444,7 +357,6 @@ export const FuzzySearch: Story = {
     );
 
     await step("Transposition typo also matches", async () => {
-      // "Ygoa" swaps two characters of "Yoga".
       await userEvent.clear(searchInput);
       await userEvent.type(searchInput, "Ygoa");
       await waitFor(async () => {
@@ -468,19 +380,12 @@ export const FuzzySearch: Story = {
           ).toBeInTheDocument();
         });
 
-        // "ding" is a contiguous substring of "Reading" (Learning category) but
-        // only a typo match for "Running"/"Swimming"/"Cycling" (Sports). The
-        // exact substring match must rank first, ahead of the typo matches —
-        // even though they live in a different, earlier category.
         const options = screen.getAllByRole("option");
         await expect(options[0]).toHaveTextContent(/reading/i);
         await expect(
           screen.getByRole("option", { name: /running/i })
         ).toBeInTheDocument();
 
-        // While searching, options render as one flat list (no category
-        // headings) so cmdk sorts every option against each other globally
-        // instead of only within its own group.
         await expect(
           document.querySelectorAll("[cmdk-group-heading]").length
         ).toBe(0);

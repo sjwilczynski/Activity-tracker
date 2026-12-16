@@ -1,8 +1,9 @@
-import { useForm } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import type { ActivityRecordWithId, CategoryOption } from "../../../data";
 import { useAvailableCategories } from "../../../data";
 import { useFeedbackToast } from "../../../hooks/useFeedbackToast";
+import { ActivityDetailsFields } from "../../forms/ActivityDetailsFields";
+import { useActivityForm } from "../../forms/activityForm";
 import {
   CategoryAutocomplete,
   DatePicker,
@@ -22,16 +23,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "../../ui/dialog";
-import { Input } from "../../ui/input";
-import { Label } from "../../ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../ui/select";
-import { Textarea } from "../../ui/textarea";
 import { useEditActivityFormSubmit } from "./useEditActivityFormSubmit";
 
 function EditActivityForm({
@@ -78,7 +69,7 @@ function EditActivityForm({
     timeSpent: record.timeSpent?.toString() ?? "",
     description: record.description ?? "",
   };
-  const form = useForm({
+  const form = useActivityForm({
     defaultValues,
     onSubmit: ({ value }) => {
       onSubmit(value);
@@ -125,67 +116,7 @@ function EditActivityForm({
           />
         )}
       </form.Field>
-      <form.Field name="intensity">
-        {(field) => (
-          <div className="space-y-2">
-            <Label htmlFor="edit-intensity">Intensity</Label>
-            <Select
-              value={field.state.value || "none"}
-              onValueChange={(value) => {
-                if (value === "none") field.handleChange("");
-                else if (
-                  value === "low" ||
-                  value === "medium" ||
-                  value === "high"
-                ) {
-                  field.handleChange(value);
-                }
-              }}
-            >
-              <SelectTrigger id="edit-intensity">
-                <SelectValue placeholder="None" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">None</SelectItem>
-                <SelectItem value="low">Low</SelectItem>
-                <SelectItem value="medium">Medium</SelectItem>
-                <SelectItem value="high">High</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-      </form.Field>
-      <form.Field name="timeSpent">
-        {(field) => (
-          <div className="space-y-2">
-            <Label htmlFor="edit-time">Time Spent</Label>
-            <Input
-              id="edit-time"
-              type="number"
-              min={0}
-              placeholder="e.g., 30"
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-              onBlur={field.handleBlur}
-            />
-          </div>
-        )}
-      </form.Field>
-      <form.Field name="description">
-        {(field) => (
-          <div className="space-y-2">
-            <Label htmlFor="edit-description">Description</Label>
-            <Textarea
-              id="edit-description"
-              placeholder="Add notes..."
-              rows={3}
-              value={field.state.value}
-              onChange={(e) => field.handleChange(e.target.value)}
-              onBlur={field.handleBlur}
-            />
-          </div>
-        )}
-      </form.Field>
+      <ActivityDetailsFields form={form} layout="stack" visible />
       <DialogFooter>
         <form.Subscribe selector={(state) => [state.canSubmit, state.isDirty]}>
           {([canSubmit, isDirty]) => (

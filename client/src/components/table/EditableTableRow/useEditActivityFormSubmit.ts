@@ -1,7 +1,8 @@
-import { lightFormat } from "date-fns";
-import type { ActivityRecordServer, Intensity } from "../../../data";
 import { useEditActivity } from "../../../data/mutations";
-import type { DetailedActivityFormValues } from "../../forms/schemas";
+import {
+  toActivityRecordServer,
+  type DetailedActivityFormValues,
+} from "../../forms/schemas";
 
 export const useEditActivityFormSubmit = (id: string) => {
   const mutation = useEditActivity();
@@ -9,17 +10,7 @@ export const useEditActivityFormSubmit = (id: string) => {
 
   const onSubmit = (values: DetailedActivityFormValues) => {
     if (isPending) return;
-    const activityRecord: ActivityRecordServer = {
-      date: lightFormat(values.date, "yyyy-MM-dd"),
-      name: values.category.name,
-      categoryId: values.category.categoryId,
-    };
-    if (values.intensity)
-      activityRecord.intensity = values.intensity as Intensity;
-    if (values.timeSpent) activityRecord.timeSpent = Number(values.timeSpent);
-    if (values.description.trim())
-      activityRecord.description = values.description.trim();
-    mutation.mutate({ id, record: activityRecord });
+    mutation.mutate({ id, record: toActivityRecordServer(values) });
   };
 
   return {

@@ -21,7 +21,7 @@ import {
 } from "../ui/sidebar";
 
 const primaryGradient = {
-  background: "linear-gradient(135deg, #5085BE, #4272A8)",
+  background: "linear-gradient(135deg, #2c6199, #224f82)",
 } as const;
 
 const navItems = [
@@ -66,10 +66,10 @@ export function AppSidebar() {
               <BarChart3 className="size-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold tracking-tight">
+              <p className="text-base font-bold tracking-tight">
                 Activity Tracker
-              </h2>
-              <p className="text-[10px] font-medium uppercase tracking-[0.18em] text-primary">
+              </p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-primary">
                 Track your progress
               </p>
             </div>
@@ -91,7 +91,7 @@ export function AppSidebar() {
       </SidebarHeader>
 
       <SidebarContent className="px-4 pt-8">
-        <nav className="space-y-1.5">
+        <nav aria-label="Primary" className="space-y-1.5">
           {navItems.map((item) => {
             const isActive = location.pathname === item.path;
             return (
@@ -106,7 +106,7 @@ export function AppSidebar() {
                 }}
                 className={`flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition-all duration-300 ${
                   isActive
-                    ? "bg-primary text-primary-foreground shadow-[0_2px_12px_rgba(80,133,190,0.35)]"
+                    ? "bg-primary text-primary-foreground shadow-xs"
                     : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground"
                 }`}
               >

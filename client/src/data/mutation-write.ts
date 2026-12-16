@@ -18,19 +18,21 @@ export type WriteStep = {
   failureContext?: string;
 };
 
-export type WritePlan =
+export type WritePlan<TResult = void> =
   | readonly WriteStep[]
   | {
       steps: readonly WriteStep[];
-      readResponse?: (response: Response) => Promise<unknown>;
+      readResponse?: (response: Response) => Promise<TResult>;
       reconcile?: (
         queryClient: QueryClient,
-        result: unknown,
+        result: TResult,
         refresh: (keys: readonly QueryKey[]) => Promise<void>
       ) => Promise<void> | void;
     };
 
-function isWriteStepList(plan: WritePlan): plan is readonly WriteStep[] {
+function isWriteStepList<TResult>(
+  plan: WritePlan<TResult>
+): plan is readonly WriteStep[] {
   return Array.isArray(plan);
 }
 
@@ -54,15 +56,15 @@ function affected(steps: readonly WriteStep[]) {
   return [...keys.values()];
 }
 
-async function write(
+async function write<TResult>(
   getAuthToken: GetAuthToken,
   steps: readonly WriteStep[],
-  readResponse?: (response: Response) => Promise<unknown>
-): Promise<unknown> {
+  readResponse?: (response: Response) => Promise<TResult>
+): Promise<TResult> {
   const completed: WriteStep[] = [];
   let current: WriteStep | undefined;
   let attempted: WriteStep | undefined;
-  let result: unknown;
+  let result: TResult | undefined;
   try {
     for (let i = 0; i < steps.length; i++) {
       const step = steps[i];
@@ -93,7 +95,7 @@ async function write(
         result = await readResponse(response);
       }
     }
-    return result;
+    return result as TResult;
   } catch (error) {
     if (error instanceof WriteFailure) throw error;
     const message =
@@ -110,9 +112,9 @@ async function write(
   }
 }
 
-export function defineWriteMutation<T>(
+export function defineWriteMutation<T, TResult = void>(
   key: string,
-  plan: (variables: T, queryClient: QueryClient) => WritePlan,
+  plan: (variables: T, queryClient: QueryClient) => WritePlan<TResult>,
   successQueries: readonly QueryKey[]
 ) {
   return ({ queryClient, getAuthToken }: MutationContext) => {
@@ -122,7 +124,7 @@ export function defineWriteMutation<T>(
       );
     };
 
-    return mutationOptions<void, Error & { status?: number }, T>({
+    return mutationOptions<TResult, Error & { status?: number }, T>({
       mutationKey: [key],
       scope: { id: "user-data" },
       mutationFn: async (variables) => {
@@ -141,6 +143,7 @@ export function defineWriteMutation<T>(
         } else {
           await refresh(successQueries);
         }
+        return result;
       },
       retry: false,
       onError: async (error) => {

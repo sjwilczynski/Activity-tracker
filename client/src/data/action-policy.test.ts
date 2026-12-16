@@ -206,9 +206,17 @@ describe("typed mutation operation contracts", () => {
         })
       );
       try {
-        await expect(
-          scenario.run({ queryClient, getAuthToken: async () => "token" })
-        ).resolves.toBeUndefined();
+        const result = await scenario.run({
+          queryClient,
+          getAuthToken: async () => "token",
+        });
+        if (scenario.name === "add") {
+          expect(result).toEqual([
+            { id: "created-1", date: "2026-09-06", name: "Running" },
+          ]);
+        } else {
+          expect(result).toBeUndefined();
+        }
         expect(calls).toEqual(scenario.calls);
         for (const key of keys) {
           expect(queryClient.getQueryState([key])?.isInvalidated, key).toBe(

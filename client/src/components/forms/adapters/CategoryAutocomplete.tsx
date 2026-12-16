@@ -1,6 +1,7 @@
+import { Link } from "@tanstack/react-router";
 import { useCommandState } from "cmdk";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { CategoryOption } from "../../../data";
 import { useAvailableCategories } from "../../../data";
 import { cn } from "../../../utils/cn";
@@ -22,8 +23,8 @@ type CategoryAutocompleteProps = {
   onBlur: () => void;
   error?: string;
   label: string;
-  autoFocus?: boolean;
   hideLabel?: boolean;
+  triggerClassName?: string;
 };
 
 /**
@@ -95,20 +96,13 @@ export const CategoryAutocomplete = ({
   onBlur,
   error,
   label,
-  autoFocus,
   hideLabel = false,
+  triggerClassName,
 }: CategoryAutocompleteProps) => {
   const { availableCategories, isLoading } = useAvailableCategories();
   const [open, setOpen] = useState(false);
   const id = useId();
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (autoFocus) {
-      const timer = setTimeout(() => triggerRef.current?.focus(), 50);
-      return () => clearTimeout(timer);
-    }
-  }, [autoFocus]);
+  const errorId = `${id}-error`;
 
   return (
     <div className="space-y-1.5">
@@ -122,28 +116,30 @@ export const CategoryAutocomplete = ({
       >
         <PopoverTrigger asChild>
           <button
-            ref={triggerRef}
             id={id}
             type="button"
             role="combobox"
             aria-expanded={open}
             aria-label={hideLabel ? label : undefined}
             aria-invalid={!!error}
+            aria-errormessage={error ? errorId : undefined}
             className={cn(
               "flex h-9 w-full items-center justify-between rounded-md border border-input bg-(--color-input-background) px-3 py-2 text-sm shadow-xs",
               "focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:border-ring",
+              "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
               "disabled:cursor-not-allowed disabled:opacity-50",
-              !value.name && "text-muted-foreground"
+              !value.name && "text-muted-foreground",
+              triggerClassName
             )}
           >
             <span className="truncate">
               {value.name || "Search activities..."}
             </span>
-            <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-50" />
+            <ChevronsUpDownIcon className="ml-2 size-4 shrink-0 opacity-60" />
           </button>
         </PopoverTrigger>
         <PopoverContent
-          className="w-[--radix-popover-trigger-width] p-0"
+          className="w-(--radix-popover-trigger-width) p-0"
           align="start"
           sideOffset={4}
         >
@@ -153,6 +149,19 @@ export const CategoryAutocomplete = ({
               {isLoading ? (
                 <div className="py-6 text-center text-sm text-muted-foreground">
                   Loading...
+                </div>
+              ) : availableCategories.length === 0 ? (
+                <div className="space-y-2 px-4 py-5 text-center">
+                  <p className="text-sm text-muted-foreground">
+                    No activity names set up yet.
+                  </p>
+                  <Link
+                    to="/settings"
+                    onClick={() => setOpen(false)}
+                    className="inline-flex text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80"
+                  >
+                    Manage categories in Settings
+                  </Link>
                 </div>
               ) : (
                 <>
@@ -171,7 +180,11 @@ export const CategoryAutocomplete = ({
           </Command>
         </PopoverContent>
       </Popover>
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      {error && (
+        <p id={errorId} role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      )}
     </div>
   );
 };
