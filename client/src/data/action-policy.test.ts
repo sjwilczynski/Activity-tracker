@@ -5,6 +5,20 @@ import * as actions from "./actions";
 afterEach(() => vi.unstubAllGlobals());
 
 const activity = { date: "2026-09-06", name: "Running", categoryId: "sports" };
+const cachedActivity = {
+  id: "entry",
+  date: new Date(2026, 8, 6),
+  name: "Running",
+  categoryId: "sports",
+  active: true,
+};
+const cachedCategory = {
+  id: "sports",
+  name: "Sports",
+  description: "",
+  active: true,
+  activityNames: ["Running"],
+};
 const category = {
   name: "Sports",
   description: "",
@@ -27,7 +41,11 @@ const scenarios = [
         actions.addActivitiesMutationOptions(ctx)
       ).mutate([activity]),
     calls: [["POST", "/api/activities"]],
-    queries: activities,
+    queries: [] as string[],
+    assertCache: (queryClient: QueryClient) => {
+      const data = queryClient.getQueryData<{ id: string }[]>(["activities"]);
+      expect(data?.map((entry) => entry.id)).toEqual(["created-1", "entry"]);
+    },
   },
   {
     name: "edit",
@@ -35,9 +53,19 @@ const scenarios = [
       new MutationObserver(
         ctx.queryClient,
         actions.editActivityMutationOptions(ctx)
-      ).mutate({ id: "entry", record: activity }),
+      ).mutate({
+        id: "entry",
+        record: { ...activity, description: "Updated" },
+      }),
     calls: [["PUT", "/api/activities/entry"]],
-    queries: activities,
+    queries: [] as string[],
+    assertCache: (queryClient: QueryClient) => {
+      const data = queryClient.getQueryData<
+        { id: string; description?: string }[]
+      >(["activities"]);
+      expect(data).toHaveLength(1);
+      expect(data?.[0].description).toBe("Updated");
+    },
   },
   {
     name: "delete",
@@ -47,7 +75,10 @@ const scenarios = [
         actions.deleteActivityMutationOptions(ctx)
       ).mutate("entry"),
     calls: [["DELETE", "/api/activities/entry"]],
-    queries: activities,
+    queries: [] as string[],
+    assertCache: (queryClient: QueryClient) => {
+      expect(queryClient.getQueryData(["activities"])).toEqual([]);
+    },
   },
   {
     name: "delete-all",
@@ -158,12 +189,19 @@ describe("typed mutation operation contracts", () => {
       const queryClient = new QueryClient();
       const keys = [...categories, "preferences", "unrelated"];
       for (const key of keys) queryClient.setQueryData([key], []);
+      queryClient.setQueryData(["activities"], [cachedActivity]);
+      queryClient.setQueryData(["categories"], [cachedCategory]);
       const calls: [string, string][] = [];
       vi.stubGlobal(
         "fetch",
         vi.fn(async (url: string, init: RequestInit) => {
           calls.push([init.method!, url]);
           expect(new Headers(init.headers).get("x-auth-token")).toBe("token");
+          if (init.method === "POST" && url === "/api/activities") {
+            return Response.json([
+              { id: "created-1", date: "2026-09-06", name: "Running" },
+            ]);
+          }
           return new Response(null, { status: 200 });
         })
       );
@@ -176,6 +214,9 @@ describe("typed mutation operation contracts", () => {
           expect(queryClient.getQueryState([key])?.isInvalidated, key).toBe(
             scenario.queries.includes(key)
           );
+        }
+        if ("assertCache" in scenario && scenario.assertCache) {
+          scenario.assertCache(queryClient);
         }
       } finally {
         queryClient.clear();

@@ -4,6 +4,7 @@ import type {
   CategoryMap,
   EnrichedActivityMap,
   RenameOptions,
+  StoredActivityWithId,
   UserData,
   UserPreferences,
 } from "../utils/types";
@@ -17,7 +18,7 @@ export type Database = {
   addActivities: (
     userId: string,
     activities: ActivityRecord[]
-  ) => Promise<void>;
+  ) => Promise<StoredActivityWithId[]>;
   editActivity: (
     userId: string,
     activityId: string,

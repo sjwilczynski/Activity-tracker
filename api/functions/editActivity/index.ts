@@ -1,6 +1,9 @@
 import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { getUserId } from "../../authorization/firebaseAuthorization";
-import { firebaseDB as database } from "../../database/firebaseDB";
+import {
+  ActivityNotFoundError,
+  firebaseDB as database,
+} from "../../database/firebaseDB";
 import {
   checkRateLimit,
   getRateLimitHeaders,
@@ -46,7 +49,11 @@ async function editActivity(request: HttpRequest): Promise<HttpResponseInit> {
     await database.editActivity(userId, activityId, validation.data!);
     return { status: 204 };
   } catch (err) {
-    return { status: 404, body: (err as Error).message };
+    if (err instanceof ActivityNotFoundError) {
+      return { status: 404, body: err.message };
+    }
+    console.error("editActivity error:", err);
+    return { status: 500, body: "Internal server error" };
   }
 }
 

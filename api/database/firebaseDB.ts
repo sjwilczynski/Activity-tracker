@@ -5,6 +5,7 @@ import {
   type ActivityRecord,
   type CategoryMap,
   type EnrichedActivityMap,
+  type StoredActivityWithId,
   type UserPreferences,
 } from "../utils/types";
 import {
@@ -13,6 +14,13 @@ import {
   bulkRenameActivities,
 } from "./activityNames";
 import type { Database } from "./types";
+
+export class ActivityNotFoundError extends Error {
+  constructor(activityId: string) {
+    super(`Unable to find activity with id ${activityId}`);
+    this.name = "ActivityNotFoundError";
+  }
+}
 
 const activityDocument = (userId: string): string =>
   `/users/${userId}/activity`;
@@ -99,15 +107,18 @@ export const firebaseDB: Database = {
     const activityDocumentPath = activityDocument(userId);
     const activitiesRef = database.ref(activityDocumentPath);
     const updates: Record<string, ActivityRecord> = {};
+    const created: StoredActivityWithId[] = [];
     for (let i = 0; i < activities.length; i++) {
       const newId = activitiesRef.push().key;
       if (newId === null) {
         throw new Error(`Unable to create new element at index ${i}`);
       } else {
         updates[newId] = activities[i];
+        created.push({ id: newId, ...activities[i] });
       }
     }
     await activitiesRef.update(updates);
+    return created;
   },
   editActivity: async (
     userId: string,
@@ -118,7 +129,7 @@ export const firebaseDB: Database = {
     const activityRef = database.ref(`${activityDocumentPath}/${activityId}`);
     const activity = await activityRef.once("value");
     if (!activity.exists()) {
-      throw new Error(`Unable to find activity with id ${activityId}`);
+      throw new ActivityNotFoundError(activityId);
     }
     await activityRef.set(newActivity);
   },
@@ -127,7 +138,7 @@ export const firebaseDB: Database = {
     const activityRef = database.ref(`${activityDocumentPath}/${activityId}`);
     const activity = await activityRef.once("value");
     if (!activity.exists()) {
-      throw new Error(`Unable to find activity with id ${activityId}`);
+      throw new ActivityNotFoundError(activityId);
     }
     await activityRef.remove();
   },

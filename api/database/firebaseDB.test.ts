@@ -699,6 +699,29 @@ describe("firebaseDB", () => {
         timeSpent: 45,
       });
     });
+    it("returns created records with their generated IDs", async () => {
+      const created = await firebaseDB.addActivities(USER_ID, [
+        { date: "2024-06-15", name: "Yoga", timeSpent: 45 },
+        { date: "2024-06-16", name: "Running" },
+      ]);
+
+      expect(created).toEqual([
+        { id: "push-1", date: "2024-06-15", name: "Yoga", timeSpent: 45 },
+        { id: "push-2", date: "2024-06-16", name: "Running" },
+      ]);
+      const activities = getNestedValue(
+        `users/${USER_ID}/activity`
+      ) as ActivityMap;
+      expect(activities["push-1"]).toEqual({
+        date: "2024-06-15",
+        name: "Yoga",
+        timeSpent: 45,
+      });
+      expect(activities["push-2"]).toEqual({
+        date: "2024-06-16",
+        name: "Running",
+      });
+    });
   });
 
   describe("editActivity", () => {

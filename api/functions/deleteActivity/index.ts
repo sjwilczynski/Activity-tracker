@@ -1,8 +1,13 @@
 import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
 import { getUserId } from "../../authorization/firebaseAuthorization";
-import { firebaseDB as database } from "../../database/firebaseDB";
+import {
+  ActivityNotFoundError,
+  firebaseDB as database,
+} from "../../database/firebaseDB";
 
-async function deleteActivity(request: HttpRequest): Promise<HttpResponseInit> {
+export async function deleteActivity(
+  request: HttpRequest
+): Promise<HttpResponseInit> {
   const idToken = request.headers.get("x-auth-token");
   let userId: string;
   try {
@@ -21,7 +26,11 @@ async function deleteActivity(request: HttpRequest): Promise<HttpResponseInit> {
     await database.deleteActivity(userId, activityId);
     return { status: 204 };
   } catch (err) {
-    return { status: 404, body: (err as Error).message };
+    if (err instanceof ActivityNotFoundError) {
+      return { status: 404, body: err.message };
+    }
+    console.error("deleteActivity error:", err);
+    return { status: 500, body: "Internal server error" };
   }
 }
 

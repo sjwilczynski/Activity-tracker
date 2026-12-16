@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, ListChecks } from "lucide-react";
-import { type ChangeEvent, useMemo, useState } from "react";
+import { type ChangeEvent, useId, useMemo, useState } from "react";
 import { type ActivityRecordWithId, useCategories } from "../../data";
 import { useIsMobile } from "../../hooks/use-mobile";
 import { Button } from "../ui/button";
@@ -10,6 +10,7 @@ import {
   CardHeader,
   CardTitle,
 } from "../ui/card";
+import { NativeSelect, NativeSelectOption } from "../ui/native-select";
 import { RowInReadMode } from "./EditableTableRow/RowInReadMode";
 
 type Props = {
@@ -56,6 +57,7 @@ function formatMonthKey(key: string): string {
 export function SummaryTable(props: Props) {
   const { records, totalCount } = props;
   const isMobile = useIsMobile();
+  const rowsPerPageId = useId();
 
   const { data: categories } = useCategories();
   const categoryNameById = useMemo(() => {
@@ -154,18 +156,20 @@ export function SummaryTable(props: Props) {
             {/* Pagination */}
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-6 border-t mt-6">
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span>Rows per page:</span>
-                <select
+                <label htmlFor={rowsPerPageId}>Rows per page:</label>
+                <NativeSelect
+                  id={rowsPerPageId}
+                  size="sm"
                   value={rowsPerPage}
                   onChange={handleRowsPerPageChange}
-                  className="bg-transparent border rounded px-2 py-1 text-sm text-foreground"
+                  className="text-foreground"
                 >
                   {ROWS_PER_PAGE_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>
+                    <NativeSelectOption key={opt} value={opt}>
                       {opt}
-                    </option>
+                    </NativeSelectOption>
                   ))}
-                </select>
+                </NativeSelect>
               </div>
               <div className="flex items-center gap-4">
                 <span className="text-sm text-muted-foreground">

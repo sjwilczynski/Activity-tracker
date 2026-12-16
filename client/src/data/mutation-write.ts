@@ -18,6 +18,22 @@ export type WriteStep = {
   failureContext?: string;
 };
 
+export type WritePlan =
+  | readonly WriteStep[]
+  | {
+      steps: readonly WriteStep[];
+      readResponse?: (response: Response) => Promise<unknown>;
+      reconcile?: (
+        queryClient: QueryClient,
+        result: unknown,
+        refresh: (keys: readonly QueryKey[]) => Promise<void>
+      ) => Promise<void> | void;
+    };
+
+function isWriteStepList(plan: WritePlan): plan is readonly WriteStep[] {
+  return Array.isArray(plan);
+}
+
 class WriteFailure extends Error {
   constructor(
     message: string,
@@ -40,13 +56,16 @@ function affected(steps: readonly WriteStep[]) {
 
 async function write(
   getAuthToken: GetAuthToken,
-  steps: readonly WriteStep[]
-): Promise<void> {
+  steps: readonly WriteStep[],
+  readResponse?: (response: Response) => Promise<unknown>
+): Promise<unknown> {
   const completed: WriteStep[] = [];
   let current: WriteStep | undefined;
   let attempted: WriteStep | undefined;
+  let result: unknown;
   try {
-    for (const step of steps) {
+    for (let i = 0; i < steps.length; i++) {
+      const step = steps[i];
       current = step;
       const token = await getAuthToken();
       attempted = step;
@@ -70,7 +89,11 @@ async function write(
           response.status
         );
       }
+      if (readResponse && i === steps.length - 1) {
+        result = await readResponse(response);
+      }
     }
+    return result;
   } catch (error) {
     if (error instanceof WriteFailure) throw error;
     const message =
@@ -89,22 +112,37 @@ async function write(
 
 export function defineWriteMutation<T>(
   key: string,
-  plan: (variables: T) => readonly WriteStep[],
+  plan: (variables: T, queryClient: QueryClient) => WritePlan,
   successQueries: readonly QueryKey[]
 ) {
   return ({ queryClient, getAuthToken }: MutationContext) => {
-    const refresh = (keys: readonly QueryKey[]) =>
-      Promise.all(
+    const refresh = async (keys: readonly QueryKey[]) => {
+      await Promise.all(
         keys.map((queryKey) => queryClient.invalidateQueries({ queryKey }))
       );
+    };
 
     return mutationOptions<void, Error & { status?: number }, T>({
       mutationKey: [key],
-      mutationFn: (variables) => write(getAuthToken, plan(variables)),
-      retry: false,
-      onSuccess: async () => {
-        await refresh(successQueries);
+      scope: { id: "user-data" },
+      mutationFn: async (variables) => {
+        const resolved = plan(variables, queryClient);
+        const steps = isWriteStepList(resolved) ? resolved : resolved.steps;
+        const readResponse = isWriteStepList(resolved)
+          ? undefined
+          : resolved.readResponse;
+        const reconcile = isWriteStepList(resolved)
+          ? undefined
+          : resolved.reconcile;
+
+        const result = await write(getAuthToken, steps, readResponse);
+        if (reconcile) {
+          await reconcile(queryClient, result, refresh);
+        } else {
+          await refresh(successQueries);
+        }
       },
+      retry: false,
       onError: async (error) => {
         if (error instanceof WriteFailure) await refresh(error.refresh);
       },

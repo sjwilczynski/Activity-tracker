@@ -157,6 +157,7 @@ function ActivityNameRow({
           onValueChange={handleAssignCategory}
           className="w-[180px]"
           disabled={isPending}
+          ariaLabel={`Category for ${name}`}
         />
       </TableCell>
       <TableCell className="text-right">
@@ -189,6 +190,7 @@ function ActivityNameCard({
         onValueChange={handleAssignCategory}
         className="w-full"
         disabled={isPending}
+        ariaLabel={`Category for ${name}`}
       />
     </div>
   );

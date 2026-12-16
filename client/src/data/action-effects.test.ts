@@ -31,10 +31,28 @@ function expectInvalidations(queryClient: QueryClient, expected: string[]) {
 }
 
 describe("native mutation effects", () => {
-  it("adding an entry invalidates activities without refreshing unrelated families", async () => {
+  it("adding an entry patches activities in place without refreshing unrelated families", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => new Response(null, { status: 200 }))
+      vi.fn(async () =>
+        Response.json([{ id: "new-1", date: "2026-09-06", name: "Running" }])
+      )
+    );
+    const ctx = setup();
+    await new MutationObserver(
+      ctx.queryClient,
+      addActivitiesMutationOptions(ctx)
+    ).mutate([{ date: "2026-09-06", name: "Running", categoryId: "sports" }]);
+    expect(ctx.queryClient.getQueryData(["activities"])).toEqual([
+      expect.objectContaining({ id: "new-1", name: "Running" }),
+    ]);
+    expectInvalidations(ctx.queryClient, []);
+  });
+
+  it("falls back to invalidating activities when add returns a legacy text response", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("Successfully added", { status: 200 }))
     );
     const ctx = setup();
     await new MutationObserver(
