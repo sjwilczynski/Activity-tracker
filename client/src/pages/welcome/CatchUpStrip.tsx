@@ -1,10 +1,10 @@
 import { format } from "date-fns";
-import type { CatchUpDaySlot } from "../../../pages/welcome-metrics";
 import {
   getActivityColorToken,
   getActivityGlyph,
-} from "../../../utils/activity-appearance";
-import { cn } from "../../../utils/cn";
+} from "../../utils/activity-appearance";
+import { cn } from "../../utils/cn";
+import type { CatchUpDaySlot } from "./welcome-metrics";
 
 type Props = {
   days: CatchUpDaySlot[];

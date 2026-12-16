@@ -181,9 +181,25 @@ export const EditRowInteraction: Story = {
         "Morning run in the park, felt great!"
       );
       await expect(dialog.getByText("36/1000")).toBeInTheDocument();
+      const saveButton = dialog.getByRole("button", { name: /save changes/i });
+      await expect(saveButton).toBeDisabled();
+
+      // Invalid duration surfaces error and keeps Save disabled; clearing intensity enables Save.
+      const timeInput = dialog.getByLabelText("Time Spent (minutes)");
+      await userEvent.clear(timeInput);
+      await userEvent.type(timeInput, "-1");
       await expect(
-        dialog.getByRole("button", { name: /save changes/i })
-      ).toBeDisabled();
+        await dialog.findByText(/enter minutes between 0 and 1440/i)
+      ).toBeInTheDocument();
+      await expect(saveButton).toBeDisabled();
+
+      await userEvent.clear(timeInput);
+      await userEvent.type(timeInput, "45");
+      await userEvent.click(dialog.getByRole("button", { name: "None" }));
+      await expect(
+        dialog.getByRole("button", { name: "None" })
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(saveButton).toBeEnabled();
 
       await userEvent.click(screen.getByRole("button", { name: /cancel/i }));
 

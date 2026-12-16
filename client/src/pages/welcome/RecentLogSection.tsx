@@ -1,13 +1,13 @@
 import { Link } from "@tanstack/react-router";
 import { format } from "date-fns";
 import { ArrowRight, CalendarDays } from "lucide-react";
-import { IntensityBadge } from "../components/IntensityBadge";
-import type { ActivityRecordWithId } from "../data";
+import { IntensityBadge } from "../../components/IntensityBadge";
+import type { ActivityRecordWithId } from "../../data";
 import {
   getActivityColorToken,
   getActivityGlyph,
-} from "../utils/activity-appearance";
-import { cn } from "../utils/cn";
+} from "../../utils/activity-appearance";
+import { cn } from "../../utils/cn";
 import { formatRelativeDay } from "./welcome-metrics";
 
 type Props = {

@@ -115,29 +115,6 @@ export const NoActivities: Story = {
   },
 };
 
-export const SubmitNewActivity: Story = {
-  play: async ({ canvasElement, step }) => {
-    const canvas = within(canvasElement);
-
-    await waitFor(async () => {
-      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
-    });
-
-    await step("Fill and submit activity form", async () => {
-      await selectActivity(canvas, "Running");
-
-      const submitBtn = canvas.getByRole("button", { name: /log activity/i });
-      await userEvent.click(submitBtn);
-    });
-
-    await waitFor(async () => {
-      await expect(
-        screen.getByText(/logged running for feb 11/i)
-      ).toBeInTheDocument();
-    });
-  },
-};
-
 export const OneTapQuickLogAndUndo: Story = {
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
@@ -148,20 +125,28 @@ export const OneTapQuickLogAndUndo: Story = {
 
     // Mocked today is Feb 12; latest activity is Feb 10 -> starts on Feb 11.
     await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-11");
+    await expect(
+      canvas.getByRole("button", { name: /sunday, feb 11: not logged/i })
+    ).toBeInTheDocument();
 
     await step(
-      "Tap frequent activity chip to log and advance to Feb 12",
+      "Tap frequent activity chip to log, update strip, and advance to Feb 12",
       async () => {
         await userEvent.click(canvas.getByRole("button", { name: "Running" }));
 
         await waitFor(async () => {
           await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-12");
         });
+        await expect(
+          await canvas.findByRole("button", {
+            name: /sunday, feb 11: running/i,
+          })
+        ).toBeInTheDocument();
       }
     );
 
     await step(
-      "Click Undo to remove the new entry and step back to Feb 11",
+      "Click Undo to remove the new entry from history and step back to Feb 11",
       async () => {
         const undoBtn = await canvas.findByRole("button", { name: /undo/i });
         await userEvent.click(undoBtn);
@@ -169,6 +154,11 @@ export const OneTapQuickLogAndUndo: Story = {
         await waitFor(async () => {
           await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-11");
         });
+        await expect(
+          await canvas.findByRole("button", {
+            name: /sunday, feb 11: not logged/i,
+          })
+        ).toBeInTheDocument();
         await waitFor(async () => {
           await expect(
             screen.getByText(/removed running/i)
@@ -243,48 +233,6 @@ export const WithLastActivity: Story = {
   },
 };
 
-export const SubmitServerError: Story = {
-  parameters: {
-    msw: {
-      handlers: [
-        http.post("*/api/activities", async () => {
-          await delay(100);
-          return new HttpResponse(null, { status: 500 });
-        }),
-        ...defaultHandlers,
-      ],
-    },
-  },
-  play: async ({ canvasElement, step }) => {
-    const canvas = within(canvasElement);
-
-    await waitFor(async () => {
-      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
-    });
-
-    await step("Fill and submit activity form", async () => {
-      await selectActivity(canvas, "Running");
-      await userEvent.click(
-        canvas.getByRole("button", { name: /log activity/i })
-      );
-    });
-
-    await step(
-      "Verify inline alert with Retry button and preserved selection",
-      async () => {
-        const alert = await canvas.findByRole("alert");
-        await expect(alert).toHaveTextContent(/could not save running/i);
-        await expect(
-          within(alert).getByRole("button", { name: /retry/i })
-        ).toBeInTheDocument();
-        await expect(
-          canvas.getByRole("combobox", { name: /activity name/i })
-        ).toHaveTextContent("Running");
-      }
-    );
-  },
-};
-
 export const RecentActivitiesShowDetails: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -327,13 +275,11 @@ export const FormResetAfterSubmit: Story = {
     });
 
     await step(
-      "Verify success message and reset combobox + advanced date",
+      "Verify inline status badge, reset combobox, and advanced date",
       async () => {
-        await waitFor(async () => {
-          await expect(
-            screen.getByText(/logged running for feb 11/i)
-          ).toBeInTheDocument();
-        });
+        await expect(await canvas.findByRole("status")).toHaveTextContent(
+          /logged running for feb 11/i
+        );
         await waitFor(async () => {
           await expect(
             canvas.getByRole("combobox", { name: /activity name/i })

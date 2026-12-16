@@ -1,16 +1,15 @@
 import { format } from "date-fns";
 import { Check, ChevronLeft, ChevronRight, SkipForward } from "lucide-react";
-import type { ActivityRecordWithId } from "../../../data";
-import { SEMANTIC_TONES } from "../../../utils/activity-appearance";
-import { cn } from "../../../utils/cn";
-import { Button } from "../../ui/button";
+import { Button } from "../../components/ui/button";
+import { SEMANTIC_TONES } from "../../utils/activity-appearance";
+import { cn } from "../../utils/cn";
 
 type Props = {
   hasHistory: boolean;
   selectedDate: Date;
   isTodaySelected: boolean;
   daysSinceLastLog: number | null;
-  existingOnSelectedDay: ActivityRecordWithId | undefined;
+  existingActivityName?: string;
   onPrevDay: () => void;
   onSkipDay: () => void;
   onJumpToday: () => void;
@@ -21,7 +20,7 @@ export function WorkbenchHeader({
   selectedDate,
   isTodaySelected,
   daysSinceLastLog,
-  existingOnSelectedDay,
+  existingActivityName,
   onPrevDay,
   onSkipDay,
   onJumpToday,
@@ -61,8 +60,8 @@ export function WorkbenchHeader({
           )}
         </div>
         <p className="mt-0.5 text-xs text-muted-foreground">
-          {existingOnSelectedDay
-            ? `Already logged: ${existingOnSelectedDay.name}. Pick an open day or skip forward.`
+          {existingActivityName
+            ? `Already logged: ${existingActivityName}. Pick an open day or skip forward.`
             : hasHistory
               ? "Starts on the day after your last entry and advances after each log."
               : "Pick an activity below to start tracking your history."}

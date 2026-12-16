@@ -1,5 +1,11 @@
+import { lightFormat } from "date-fns";
 import * as z from "zod/mini";
 import { LIMITS } from "../../../../shared/constants";
+import type {
+  ActivityRecordServer,
+  CategoryOption,
+  Intensity,
+} from "../../data";
 
 export const categoryOptionSchema = z.object({
   name: z.string().check(z.minLength(1, "Select an activity name")),
@@ -46,6 +52,43 @@ export const detailedActivityFormSchema = z.extend(activityFormSchema, {
 export type DetailedActivityFormValues = z.infer<
   typeof detailedActivityFormSchema
 >;
+
+export const EMPTY_CATEGORY_OPTION: CategoryOption = {
+  name: "",
+  active: false,
+  categoryName: "",
+  categoryId: "",
+};
+
+export function createDefaultActivityFormValues(
+  date: Date = new Date()
+): DetailedActivityFormValues {
+  return {
+    date,
+    category: EMPTY_CATEGORY_OPTION,
+    intensity: "",
+    timeSpent: "",
+    description: "",
+  };
+}
+
+export function toActivityRecordServer(
+  values: DetailedActivityFormValues
+): ActivityRecordServer {
+  const record: ActivityRecordServer = {
+    date: lightFormat(values.date, "yyyy-MM-dd"),
+    name: values.category.name,
+    categoryId: values.category.categoryId,
+  };
+  if (values.intensity) record.intensity = values.intensity as Intensity;
+  if (values.timeSpent.trim() !== "") {
+    record.timeSpent = Number(values.timeSpent.trim());
+  }
+  if (values.description.trim()) {
+    record.description = values.description.trim();
+  }
+  return record;
+}
 
 const FILE_SIZE = 1000 * 1024; // 1MB
 const SUPPORTED_FORMATS = ["application/json"];

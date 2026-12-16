@@ -4,7 +4,7 @@ import type { ActivityRecordWithId, Category } from "../data";
 import {
   computeSuggestedNextDate,
   computeWelcomeMetrics,
-} from "./welcome-metrics";
+} from "./welcome/welcome-metrics";
 
 describe("computeWelcomeMetrics", () => {
   it("keeps the newest 6 same-day entries when more than 6 share the latest date", () => {
@@ -35,7 +35,6 @@ describe("computeWelcomeMetrics", () => {
       "-Okey-2",
     ]);
     expect(lastActivity?.id).toBe("-Okey-7");
-    expect(stats.last?.id).toBe("-Okey-7");
     expect(stats.total).toBe(7);
     expect(stats.lastWeek).toBe(7);
   });

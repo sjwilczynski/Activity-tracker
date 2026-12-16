@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { useCommandState } from "cmdk";
 import { CheckIcon, ChevronsUpDownIcon } from "lucide-react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import type { CategoryOption } from "../../../data";
 import { useAvailableCategories } from "../../../data";
 import { cn } from "../../../utils/cn";
@@ -23,7 +23,6 @@ type CategoryAutocompleteProps = {
   onBlur: () => void;
   error?: string;
   label: string;
-  autoFocus?: boolean;
   hideLabel?: boolean;
   triggerClassName?: string;
 };
@@ -97,7 +96,6 @@ export const CategoryAutocomplete = ({
   onBlur,
   error,
   label,
-  autoFocus,
   hideLabel = false,
   triggerClassName,
 }: CategoryAutocompleteProps) => {
@@ -105,14 +103,6 @@ export const CategoryAutocomplete = ({
   const [open, setOpen] = useState(false);
   const id = useId();
   const errorId = `${id}-error`;
-  const triggerRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (autoFocus) {
-      const timer = setTimeout(() => triggerRef.current?.focus(), 50);
-      return () => clearTimeout(timer);
-    }
-  }, [autoFocus]);
 
   return (
     <div className="space-y-1.5">
@@ -126,7 +116,6 @@ export const CategoryAutocomplete = ({
       >
         <PopoverTrigger asChild>
           <button
-            ref={triggerRef}
             id={id}
             type="button"
             role="combobox"

@@ -11,8 +11,8 @@ import {
 import {
   buildWeeklyHeatmap,
   type WeeklyBucket,
-} from "../components/visualization/WeeklyHeatmap/weekly-heatmap-data";
-import type { ActivityRecordWithId, Category } from "../data";
+} from "../../components/visualization/WeeklyHeatmap/weekly-heatmap-data";
+import type { ActivityRecordWithId, Category } from "../../data";
 
 export type FrequentActivity = {
   name: string;
@@ -38,7 +38,6 @@ export type WelcomeStats = {
   lastWeek: number;
   lastMonth: number;
   streakWeeks: number;
-  last: ActivityRecordWithId | undefined;
 };
 
 export type WelcomeMetrics = {
@@ -108,7 +107,6 @@ export function computeWelcomeMetrics(
 
   let lastWeek = 0;
   let lastMonth = 0;
-  let lastActive: ActivityRecordWithId | undefined;
   const recent: ActivityRecordWithId[] = [];
   const freqMap = new Map<string, FrequentActivity>();
   const latestByDay = new Map<number, ActivityRecordWithId>();
@@ -127,9 +125,6 @@ export function computeWelcomeMetrics(
     if (entry.active) {
       if (ms >= sevenDaysAgoMs) lastWeek++;
       if (ms >= thirtyDaysAgoMs) lastMonth++;
-      if (!lastActive || isMoreRecent(entry, lastActive)) {
-        lastActive = entry;
-      }
       if (dayNum <= todayDayNum) {
         activeWeekIndices.add(toMondayWeekIndex(dayNum));
       }
@@ -247,7 +242,6 @@ export function computeWelcomeMetrics(
       lastWeek,
       lastMonth,
       streakWeeks,
-      last: lastActive,
     },
     recentActivities: recent,
     lastActivity,

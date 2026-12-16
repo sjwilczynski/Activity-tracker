@@ -43,7 +43,8 @@ Use Bun >=1.4.4, a supported Node 22 (>=22.22.1) or 24+ runtime on PATH, plus Gi
 - **React 19**: ref-as-prop (no forwardRef). JSX transform (no React import).
 - **File size**: Keep under ~250 lines. Split into focused modules.
 - **Route data**: Construct concrete query options in route context and reuse them in loaders and Query observers. Keep imperative `"static"` freshness overrides out of shared observer options.
-- **Mutations**: Typed Query mutations own write/reconciliation behavior; UI callers own feedback and dialog dismissal.
+- **Mutations**: Typed Query mutations own write/reconciliation behavior (and return created records when callers need IDs); UI callers own feedback and dialog dismissal.
+- **Forms**: Use `@tanstack/react-form` (`useActivityForm` / `withActivityForm` for shared activity field groups), `zod/mini` schemas + `toActivityRecordServer` in `components/forms/schemas.ts`, and adapters in `components/forms/adapters/`. Do not mirror props or mutation state into refs via `useEffect`, and do not import from `pages/` into `components/`.
 - **State**: Server state via React Query. Client preferences (theme, chart grouping) stored in Firebase and accessed via React Query hooks — no separate client state library.
 - **Tooling**: Bun's formatter reads `.oxfmtrc.json`; Oxlint provides type-aware linting for both workspaces. TypeScript 7 remains for editor tooling and the API watch script. Prefer native lint rules; use Oxlint's JS plugin API for remaining rule coverage.
 - **Type checks**: Keep `bun check` separate from type-aware linting. Client builds and CI enforce it after route type generation; API deployment CI enforces it after providing Firebase config.

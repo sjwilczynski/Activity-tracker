@@ -12,7 +12,26 @@ const meta: Meta<typeof Welcome> = {
 export default meta;
 type Story = StoryObj<typeof Welcome>;
 
-export const InlineDetailsAndValidation: Story = {
+export const ValidationErrorOnEmptySubmit: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(async () => {
+      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+
+    await userEvent.click(
+      canvas.getByRole("button", { name: /log activity/i })
+    );
+    const alert = await canvas.findByRole("alert");
+    await expect(alert).toHaveTextContent(/select an activity name/i);
+    await expect(
+      canvas.getByRole("combobox", { name: /activity name/i })
+    ).toHaveAttribute("aria-invalid", "true");
+  },
+};
+
+export const InlineDetailsSubmitAndReset: Story = {
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
 
@@ -21,26 +40,13 @@ export const InlineDetailsAndValidation: Story = {
     });
 
     await step(
-      "Submitting without an activity name announces a clear inline validation error",
+      "Expand optional details, toggle intensity (including None), and pre-fill via frequent chip",
       async () => {
         await userEvent.click(
-          canvas.getByRole("button", { name: /log activity/i })
+          canvas.getByRole("button", {
+            name: /add intensity, duration, or notes/i,
+          })
         );
-        const alert = await canvas.findByRole("alert");
-        await expect(alert).toHaveTextContent(/select an activity name/i);
-        await expect(
-          canvas.getByRole("combobox", { name: /activity name/i })
-        ).toHaveAttribute("aria-invalid", "true");
-      }
-    );
-
-    await step(
-      "Expand inline optional details and verify Easy / Moderate / Intense + clearable None",
-      async () => {
-        const toggle = canvas.getByRole("button", {
-          name: /add intensity, duration, or notes/i,
-        });
-        await userEvent.click(toggle);
 
         const easyBtn = canvas.getByRole("button", { name: "Easy" });
         const noneBtn = canvas.getByRole("button", { name: "None" });
@@ -52,38 +58,16 @@ export const InlineDetailsAndValidation: Story = {
         await expect(easyBtn).toHaveAttribute("aria-pressed", "false");
 
         await userEvent.click(canvas.getByRole("button", { name: "Moderate" }));
-      }
-    );
-
-    await step(
-      "Collapsing details with an invalid value blocks submit and re-expands details",
-      async () => {
         await userEvent.click(canvas.getByRole("button", { name: "Running" }));
-        const timeInput = canvas.getByLabelText("Time Spent (minutes)");
-        await userEvent.type(timeInput, "-5");
-        await userEvent.click(
-          canvas.getByRole("button", { name: /hide optional details/i })
-        );
-        await userEvent.click(
-          canvas.getByRole("button", { name: /log activity/i })
-        );
-        await expect(
-          await canvas.findByLabelText("Time Spent (minutes)")
-        ).toBeInTheDocument();
-        await expect(
-          await canvas.findByText(/enter minutes between 0 and 1440/i)
-        ).toBeInTheDocument();
-        await userEvent.clear(canvas.getByLabelText("Time Spent (minutes)"));
-      }
-    );
-
-    await step(
-      "Frequent chip pre-fills activity when details are open, then submit and reset",
-      async () => {
         await expect(
           canvas.getByRole("combobox", { name: /activity name/i })
         ).toHaveTextContent("Running");
+      }
+    );
 
+    await step(
+      "Submit detailed activity and verify fields reset while date advances",
+      async () => {
         const timeInput = canvas.getByLabelText("Time Spent (minutes)");
         await userEvent.type(timeInput, "35");
 
@@ -95,48 +79,72 @@ export const InlineDetailsAndValidation: Story = {
           canvas.getByRole("button", { name: /log activity/i })
         );
 
-        await waitFor(async () => {
-          await expect(
-            screen.getByText(/logged running for feb 11/i)
-          ).toBeInTheDocument();
-        });
+        await expect(await canvas.findByRole("status")).toHaveTextContent(
+          /logged running for feb 11/i
+        );
         await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-12");
         await expect(timeInput).toHaveValue(null);
         await expect(descInput).toHaveValue("");
       }
     );
+  },
+};
 
-    await step(
-      "Backfilling an older day advances to the next day instead of jumping to suggestedNextDate",
-      async () => {
-        await userEvent.click(
-          canvas.getByRole("button", { name: /hide optional details/i })
-        );
-        // Pick Monday, Feb 5 from the 14-day catch-up strip, log Cycling -> advances to Feb 6
-        await userEvent.click(
-          canvas.getByRole("button", { name: /monday, feb 5/i })
-        );
-        await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-05");
+export const CollapsedInvalidDetailsReexpandOnSubmit: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
 
-        const combobox = canvas.getByRole("combobox", {
-          name: /activity name/i,
-        });
-        await userEvent.click(combobox);
-        await userEvent.click(
-          await screen.findByRole("option", { name: /cycling/i })
-        );
-        await userEvent.click(
-          canvas.getByRole("button", { name: /log activity/i })
-        );
-
-        await waitFor(async () => {
-          await expect(
-            screen.getByText(/logged cycling for feb 5/i)
-          ).toBeInTheDocument();
-        });
-        await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-06");
-      }
+    await userEvent.click(
+      await canvas.findByRole("button", {
+        name: /add intensity, duration, or notes/i,
+      })
     );
+    await userEvent.click(canvas.getByRole("button", { name: "Running" }));
+    await userEvent.type(canvas.getByLabelText("Time Spent (minutes)"), "-5");
+    await userEvent.click(
+      canvas.getByRole("button", { name: /hide optional details/i })
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: /log activity/i })
+    );
+
+    await expect(
+      await canvas.findByLabelText("Time Spent (minutes)")
+    ).toBeInTheDocument();
+    await expect(
+      await canvas.findByText(/enter minutes between 0 and 1440/i)
+    ).toBeInTheDocument();
+  },
+};
+
+export const BackfillOlderDayAdvancesByOne: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(async () => {
+      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+
+    // Pick Monday, Feb 5 from the 14-day catch-up strip, log Cycling -> advances to Feb 6
+    await userEvent.click(
+      canvas.getByRole("button", { name: /monday, feb 5/i })
+    );
+    await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-05");
+
+    await userEvent.click(
+      canvas.getByRole("combobox", { name: /activity name/i })
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: /cycling/i })
+    );
+    await userEvent.click(
+      canvas.getByRole("button", { name: /log activity/i })
+    );
+
+    await expect(await canvas.findByRole("status")).toHaveTextContent(
+      /logged cycling for feb 5/i
+    );
+    await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-06");
   },
 };
 
@@ -179,14 +187,18 @@ export const EmptyCategoriesSettingsLink: Story = {
   },
 };
 
-export const DetailedPendingAndServerError: Story = {
+export const DetailedPendingAndRetryRecovery: Story = {
   parameters: {
     msw: {
       handlers: [
-        http.post("*/api/activities", async () => {
-          await delay(300);
-          return new HttpResponse(null, { status: 500 });
-        }),
+        http.post(
+          "*/api/activities",
+          async () => {
+            await delay(300);
+            return new HttpResponse(null, { status: 500 });
+          },
+          { once: true }
+        ),
         ...handlers,
       ],
     },
@@ -221,22 +233,30 @@ export const DetailedPendingAndServerError: Story = {
     );
 
     await step(
-      "Server failure preserves inputs and surfaces an inline Retry button",
+      "Server failure preserves inputs and Retry submits edits made before retrying",
       async () => {
         const alert = await canvas.findByRole("alert");
         await expect(alert).toHaveTextContent(/could not save running/i);
-        await expect(
-          within(alert).getByRole("button", { name: /retry/i })
-        ).toBeInTheDocument();
-        await expect(canvas.getByLabelText("Description")).toHaveValue(
-          "Keep me"
-        );
+        const descInput = canvas.getByLabelText("Description");
+        await expect(descInput).toHaveValue("Keep me");
         await expect(
           canvas.getByRole("combobox", { name: /activity name/i })
         ).toHaveTextContent("Running");
+
+        await userEvent.type(descInput, " updated");
+        await userEvent.click(
+          within(alert).getByRole("button", { name: /retry/i })
+        );
+
+        await expect(await canvas.findByRole("status")).toHaveTextContent(
+          /logged running for feb 11/i
+        );
+        await expect(canvas.queryByRole("alert")).not.toBeInTheDocument();
+        await expect(canvas.getByLabelText("Date")).toHaveValue("2024-02-12");
+        await expect(descInput).toHaveValue("");
         await expect(
-          canvas.getByRole("button", { name: /log activity/i })
-        ).toBeEnabled();
+          await canvas.findByText("Keep me updated")
+        ).toBeInTheDocument();
       }
     );
   },

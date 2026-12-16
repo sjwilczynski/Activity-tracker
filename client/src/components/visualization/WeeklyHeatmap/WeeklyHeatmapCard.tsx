@@ -1,12 +1,8 @@
-import { useMemo } from "react";
 import type { WeeklyBucket } from "./weekly-heatmap-data";
 import { WeeklyHeatmap } from "./WeeklyHeatmap";
 
 export function WeeklyHeatmapCard({ buckets }: { buckets: WeeklyBucket[] }) {
-  const activeInYear = useMemo(
-    () => buckets.reduce((sum, bucket) => sum + bucket.count, 0),
-    [buckets]
-  );
+  const activeInYear = buckets.reduce((sum, bucket) => sum + bucket.count, 0);
 
   return (
     <section aria-labelledby="weekly-heatmap-heading" className="space-y-3">

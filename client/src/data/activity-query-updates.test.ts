@@ -83,7 +83,7 @@ describe("instant activity cache updates", () => {
     }).subscribe(() => {});
 
     try {
-      await new MutationObserver(
+      const created = await new MutationObserver(
         ctx.queryClient,
         addActivitiesMutationOptions(ctx)
       ).mutate([
@@ -96,6 +96,15 @@ describe("instant activity cache updates", () => {
         },
       ]);
 
+      expect(created).toEqual([
+        {
+          id: "act-2",
+          date: "2026-05-02",
+          name: "Reading",
+          description: "Chapter 1",
+          timeSpent: 20,
+        },
+      ]);
       expect(reads).not.toHaveBeenCalled();
       expect(ctx.queryClient.getQueryState(["activities"])?.isInvalidated).toBe(
         false

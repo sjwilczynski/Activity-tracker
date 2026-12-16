@@ -2,14 +2,17 @@ import { format } from "date-fns";
 import { Flame } from "lucide-react";
 import { lazy, Suspense, useMemo, useState } from "react";
 import { useAuth } from "../auth";
-import { LogActivityWorkbench } from "../components/forms/AddActivityForm/LogActivityWorkbench";
 import { Loading } from "../components/states/Loading";
 import { WeeklyHeatmapCard } from "../components/visualization/WeeklyHeatmap";
 import { SEMANTIC_TONES } from "../utils/activity-appearance";
 import { cn } from "../utils/cn";
-import { RecentLogSection } from "./RecentLogSection";
 import { useWelcomeData } from "./useWelcomeData";
-import { computeWelcomeMetrics, formatRelativeDay } from "./welcome-metrics";
+import { LogActivityWorkbench } from "./welcome/LogActivityWorkbench";
+import { RecentLogSection } from "./welcome/RecentLogSection";
+import {
+  computeWelcomeMetrics,
+  formatRelativeDay,
+} from "./welcome/welcome-metrics";
 
 const OnboardingCard = lazy(() =>
   import("../components/OnboardingCard").then((m) => ({
@@ -125,12 +128,8 @@ function WelcomeBody({ displayName }: { displayName?: string | null }) {
       </header>
 
       <LogActivityWorkbench
-        activities={activities}
-        frequentActivities={metrics.frequentActivities}
-        rolling14Days={metrics.rolling14Days}
-        latestByDay={metrics.latestByDay}
-        suggestedNextDate={metrics.suggestedNextDate}
-        daysSinceLastLog={metrics.daysSinceLastLog}
+        metrics={metrics}
+        hasHistory={activities.length > 0}
       />
 
       {activities.length > 0 && (

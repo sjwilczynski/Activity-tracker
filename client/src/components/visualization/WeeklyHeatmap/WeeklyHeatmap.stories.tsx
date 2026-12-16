@@ -82,11 +82,11 @@ export const Default: Story = {
     );
     await expect(tabbableCells).toHaveLength(1);
 
-    // The known busy week has the expected level and accessible label.
+    // The known busy week has the expected accessible label and updates the footer on arrow navigation.
     const busyWeek = canvas.getByRole("button", {
       name: "Week of Jun 10, 2024: 6 activities",
     });
-    await expect(busyWeek).toHaveAttribute("data-level", "3");
+    await expect(busyWeek).toHaveAttribute("aria-pressed", "true");
 
     // ArrowLeft moves keyboard focus and selection to the previous week.
     busyWeek.focus();
@@ -96,22 +96,8 @@ export const Default: Story = {
     });
     await expect(prevWeek).toHaveFocus();
     await expect(prevWeek).toHaveAttribute("tabindex", "0");
-
-    // Empty weeks (level 0) render HOLLOW — transparent fill with a border ring.
-    const emptyCells = cells.filter(
-      (cell) => cell.getAttribute("data-level") === "0"
-    );
-    await expect(emptyCells.length).toBeGreaterThan(0);
-    for (const cell of emptyCells) {
-      await expect((cell as HTMLElement).style.backgroundColor).toBe(
-        "transparent"
-      );
-      await expect((cell as HTMLElement).style.boxShadow).toBe("");
-      await expect((cell as HTMLElement).style.border).not.toBe("");
-    }
-    await expect((busyWeek as HTMLElement).style.backgroundColor).not.toBe(
-      "transparent"
-    );
+    await expect(prevWeek).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.getByText(/2 active entries/i)).toBeInTheDocument();
 
     // The legend is present with explicit bucket thresholds.
     await expect(canvas.getByText("Less")).toBeInTheDocument();

@@ -62,7 +62,9 @@ it("adds through a native mutation and patches cached activities without refetch
       observer.mutate([
         { date: "2026-09-06", name: "Running", categoryId: "sports" },
       ])
-    ).resolves.toBeUndefined();
+    ).resolves.toEqual([
+      { id: "created-1", date: "2026-09-06", name: "Running" },
+    ]);
     expect(observer.getCurrentResult().isSuccess).toBe(true);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(reads).toEqual([]);

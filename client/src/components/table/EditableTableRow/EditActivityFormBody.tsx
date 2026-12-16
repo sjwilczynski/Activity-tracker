@@ -1,19 +1,17 @@
-import { useForm } from "@tanstack/react-form";
 import { useEffect, useRef, useState } from "react";
 import type { ActivityRecordWithId, CategoryOption } from "../../../data";
 import { useAvailableCategories } from "../../../data";
 import { useFeedbackToast } from "../../../hooks/useFeedbackToast";
+import { ActivityDetailsFields } from "../../forms/ActivityDetailsFields";
+import { useActivityForm } from "../../forms/activityForm";
 import {
   CategoryAutocomplete,
   DatePicker,
   getErrorMessage,
 } from "../../forms/adapters";
-import { ActivityDetailsFields } from "../../forms/AddActivityForm/ActivityDetailsFields";
 import {
   categoryOptionSchema,
   dateSchema,
-  descriptionSchema,
-  timeSpentSchema,
   type DetailedActivityFormValues,
 } from "../../forms/schemas";
 import { Button } from "../../ui/button";
@@ -71,7 +69,7 @@ function EditActivityForm({
     timeSpent: record.timeSpent?.toString() ?? "",
     description: record.description ?? "",
   };
-  const form = useForm({
+  const form = useActivityForm({
     defaultValues,
     onSubmit: ({ value }) => {
       onSubmit(value);
@@ -118,47 +116,7 @@ function EditActivityForm({
           />
         )}
       </form.Field>
-      <form.Field name="intensity">
-        {(intensityField) => (
-          <form.Field
-            name="timeSpent"
-            validators={{
-              onChange: timeSpentSchema,
-              onSubmit: timeSpentSchema,
-            }}
-          >
-            {(timeField) => (
-              <form.Field
-                name="description"
-                validators={{
-                  onChange: descriptionSchema,
-                  onSubmit: descriptionSchema,
-                }}
-              >
-                {(descField) => (
-                  <ActivityDetailsFields
-                    layout="stack"
-                    intensity={intensityField.state.value}
-                    onIntensityChange={intensityField.handleChange}
-                    timeSpent={timeField.state.value}
-                    onTimeSpentChange={timeField.handleChange}
-                    onTimeSpentBlur={timeField.handleBlur}
-                    timeSpentError={getErrorMessage(
-                      timeField.state.meta.errors
-                    )}
-                    description={descField.state.value}
-                    onDescriptionChange={descField.handleChange}
-                    onDescriptionBlur={descField.handleBlur}
-                    descriptionError={getErrorMessage(
-                      descField.state.meta.errors
-                    )}
-                  />
-                )}
-              </form.Field>
-            )}
-          </form.Field>
-        )}
-      </form.Field>
+      <ActivityDetailsFields form={form} layout="stack" visible />
       <DialogFooter>
         <form.Subscribe selector={(state) => [state.canSubmit, state.isDirty]}>
           {([canSubmit, isDirty]) => (

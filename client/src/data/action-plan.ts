@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { validateImportData, type BackupData } from "../../../shared/backup";
-import type { Category } from "../../../shared/types";
+import type { Category, StoredActivityWithId } from "../../../shared/types";
 import {
   validateActivityBatch,
   validateActivityRecord,
@@ -46,7 +46,7 @@ function pathId(id: string) {
 export function addActivitiesPlan(
   records: ActivityRecordServer[],
   queryClient: QueryClient
-): WritePlan {
+): WritePlan<StoredActivityWithId[] | undefined> {
   const validatedRecords = validated(validateActivityBatch(records));
   const baseline = readActivitiesBaseline(queryClient);
   return {

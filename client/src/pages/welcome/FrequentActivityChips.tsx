@@ -1,25 +1,22 @@
-import { format } from "date-fns";
-import type { FrequentActivity } from "../../../pages/welcome-metrics";
 import {
   getActivityColorToken,
   getActivityGlyph,
-} from "../../../utils/activity-appearance";
-import { cn } from "../../../utils/cn";
+} from "../../utils/activity-appearance";
+import { cn } from "../../utils/cn";
+import type { FrequentActivity } from "./welcome-metrics";
 
 type Props = {
   items: FrequentActivity[];
-  selectedDate: Date;
-  selectedName: string;
-  showDetails: boolean;
+  heading: string;
+  selectedName?: string;
   disabled: boolean;
   onSelect: (item: FrequentActivity) => void;
 };
 
 export function FrequentActivityChips({
   items,
-  selectedDate,
+  heading,
   selectedName,
-  showDetails,
   disabled,
   onSelect,
 }: Props) {
@@ -28,14 +25,12 @@ export function FrequentActivityChips({
   return (
     <div>
       <p className="mb-2 text-xs font-medium text-muted-foreground">
-        {showDetails
-          ? "Pick a frequent activity to pre-fill"
-          : `One-tap log for ${format(selectedDate, "EEE, MMM d")}`}
+        {heading}
       </p>
       <div className="flex flex-wrap gap-2">
         {items.map((item) => {
           const token = getActivityColorToken(item.name, item.active);
-          const isPicked = showDetails && selectedName === item.name;
+          const isPicked = selectedName === item.name;
           return (
             <button
               key={item.name}
