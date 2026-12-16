@@ -16,7 +16,8 @@ export const useEditActivityFormSubmit = (id: string) => {
     };
     if (values.intensity)
       activityRecord.intensity = values.intensity as Intensity;
-    if (values.timeSpent) activityRecord.timeSpent = Number(values.timeSpent);
+    if (values.timeSpent.trim() !== "")
+      activityRecord.timeSpent = Number(values.timeSpent.trim());
     if (values.description.trim())
       activityRecord.description = values.description.trim();
     mutation.mutate({ id, record: activityRecord });

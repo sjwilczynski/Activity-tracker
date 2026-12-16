@@ -38,7 +38,7 @@ export const MobileActivityCard = ({
             className="flex size-9 shrink-0 items-center justify-center rounded-full"
             style={{ backgroundColor: `${color}18`, color }}
           >
-            {getActivityIcon(record.name)}
+            {getActivityIcon(record.name, record.active)}
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
@@ -50,7 +50,9 @@ export const MobileActivityCard = ({
             </div>
             <p className="text-sm text-muted-foreground">
               {formatDate(record.date)}
-              {record.timeSpent ? ` • ${record.timeSpent} min` : ""}
+              {record.timeSpent !== undefined
+                ? ` • ${record.timeSpent} min`
+                : ""}
             </p>
             {record.description && (
               <p className="text-xs text-muted-foreground line-clamp-2 mt-1">

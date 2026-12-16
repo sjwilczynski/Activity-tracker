@@ -171,10 +171,16 @@ export const EditRowInteraction: Story = {
       await expect(
         dialog.getByRole("combobox", { name: /activity name/i })
       ).toHaveTextContent("Running");
-      await expect(dialog.getByLabelText("Time Spent")).toHaveValue(45);
+      await expect(
+        dialog.getByRole("button", { name: "Intense" })
+      ).toHaveAttribute("aria-pressed", "true");
+      await expect(dialog.getByLabelText("Time Spent (minutes)")).toHaveValue(
+        45
+      );
       await expect(dialog.getByLabelText("Description")).toHaveValue(
         "Morning run in the park, felt great!"
       );
+      await expect(dialog.getByText("36/1000")).toBeInTheDocument();
       await expect(
         dialog.getByRole("button", { name: /save changes/i })
       ).toBeDisabled();

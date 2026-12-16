@@ -61,11 +61,10 @@ export const ClearSavedDetails: Story = {
     await expect(dialog.getByLabelText("Description")).toHaveValue(
       "Morning run in the park, felt great!"
     );
-    await expect(dialog.getByLabelText("Time Spent")).toHaveValue(45);
+    await expect(dialog.getByLabelText("Time Spent (minutes)")).toHaveValue(45);
     await userEvent.clear(dialog.getByLabelText("Description"));
-    await userEvent.clear(dialog.getByLabelText("Time Spent"));
-    await userEvent.click(dialog.getByRole("combobox", { name: "Intensity" }));
-    await userEvent.click(await screen.findByRole("option", { name: "None" }));
+    await userEvent.clear(dialog.getByLabelText("Time Spent (minutes)"));
+    await userEvent.click(dialog.getByRole("button", { name: "None" }));
     await userEvent.click(
       await dialog.findByRole("button", { name: /save changes/i })
     );

@@ -64,7 +64,7 @@ export const RowInReadMode = ({
         className="flex size-9 shrink-0 items-center justify-center rounded-full"
         style={{ backgroundColor: `${color}18`, color }}
       >
-        {getActivityIcon(record.name)}
+        {getActivityIcon(record.name, record.active)}
       </div>
 
       <div className="flex-1 min-w-0">
@@ -84,7 +84,7 @@ export const RowInReadMode = ({
       </span>
 
       <span className="text-sm text-muted-foreground w-16 text-right hidden lg:block">
-        {record.timeSpent ? `${record.timeSpent} min` : ""}
+        {record.timeSpent !== undefined ? `${record.timeSpent} min` : ""}
       </span>
 
       <div className="w-20 hidden sm:flex justify-center">

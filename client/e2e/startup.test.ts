@@ -40,7 +40,7 @@ for (const [label, destination] of [
           .toBe(true);
       }
       expect(privateRequests).toEqual([]);
-      await expect(page.getByText("Recent Activities")).not.toBeVisible();
+      await expect(page.getByText("Recent log")).not.toBeVisible();
       await expect(page.getByText("Sign in to continue")).not.toBeVisible();
       await page.evaluate(() => window.__e2eAuth.completeInitialization());
       if (signedOut) {
@@ -53,7 +53,7 @@ for (const [label, destination] of [
           destination
         );
       } else {
-        await expect(page.getByText("Recent Activities")).toBeVisible();
+        await expect(page.getByText("Recent log")).toBeVisible();
         expect(privateRequests).toEqual(["/api/bootstrap"]);
       }
     });

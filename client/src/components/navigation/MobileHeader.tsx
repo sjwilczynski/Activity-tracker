@@ -11,7 +11,7 @@ export function MobileHeader() {
     isMobile && (
       <header className="sticky top-0 z-40 flex items-center gap-3 border-b bg-background/80 px-4 py-3 backdrop-blur-sm">
         <SidebarTrigger />
-        <h1 className="text-sm font-semibold">{title}</h1>
+        <p className="text-sm font-semibold">{title}</p>
       </header>
     )
   );

@@ -1,6 +1,6 @@
 import { format, isValid } from "date-fns";
-import { CalendarIcon } from "lucide-react";
 import { useId } from "react";
+import { cn } from "../../../utils/cn";
 import { Input } from "../../ui/input";
 import { Label } from "../../ui/label";
 
@@ -12,6 +12,8 @@ type DatePickerProps = {
   label: string;
   showDayOfWeek?: boolean;
   hideLabel?: boolean;
+  max?: string;
+  inputClassName?: string;
 };
 
 export const DatePicker = ({
@@ -22,6 +24,8 @@ export const DatePicker = ({
   label,
   showDayOfWeek = true,
   hideLabel = false,
+  max,
+  inputClassName,
 }: DatePickerProps) => {
   const id = useId();
   const errorId = `${id}-error`;
@@ -35,26 +39,27 @@ export const DatePicker = ({
   return (
     <div className="space-y-1.5">
       {!hideLabel && <Label htmlFor={id}>{label}</Label>}
-      <div className="relative">
-        <CalendarIcon className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground pointer-events-none" />
-        <Input
-          id={id}
-          type="date"
-          value={stringValue}
-          onChange={(e) => {
-            const date = new Date(e.target.value + "T00:00:00");
-            if (isValid(date)) {
-              onChange(date);
-            }
-          }}
-          onBlur={onBlur}
-          aria-label={hideLabel ? label : undefined}
-          className="pl-9 bg-[var(--color-input-background)]"
-          aria-invalid={!!error}
-          aria-errormessage={error ? errorId : undefined}
-          aria-describedby={dayOfWeek ? helperId : undefined}
-        />
-      </div>
+      <Input
+        id={id}
+        type="date"
+        max={max}
+        value={stringValue}
+        onChange={(e) => {
+          const date = new Date(e.target.value + "T00:00:00");
+          if (isValid(date)) {
+            onChange(date);
+          }
+        }}
+        onBlur={onBlur}
+        aria-label={hideLabel ? label : undefined}
+        className={cn(
+          "bg-(--color-input-background) tabular-nums",
+          inputClassName
+        )}
+        aria-invalid={!!error}
+        aria-errormessage={error ? errorId : undefined}
+        aria-describedby={dayOfWeek ? helperId : undefined}
+      />
       {error ? (
         <p id={errorId} role="alert" className="text-xs text-destructive">
           {error}

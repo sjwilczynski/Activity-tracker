@@ -11,9 +11,9 @@ test.describe("Full app navigation", () => {
 
   test("shows dashboard with stats and recent activities", async ({ page }) => {
     await expect(page.getByText(/welcome/i).first()).toBeVisible();
-    await expect(page.getByText("Total Activities")).toBeVisible();
-    await expect(page.getByText("Last 7 Days")).toBeVisible();
-    await expect(page.getByText("Recent Activities")).toBeVisible();
+    await expect(page.getByText("All time")).toBeVisible();
+    await expect(page.getByText("Last 7 days")).toBeVisible();
+    await expect(page.getByText("Recent log")).toBeVisible();
     await expect(
       page.getByRole("button", { name: /log activity/i })
     ).toBeVisible();
@@ -101,7 +101,7 @@ test.describe("Full app navigation", () => {
   test("same-account profile updates reach the sidebar without refetching history", async ({
     page,
   }) => {
-    await expect(page.getByText("Recent Activities")).toBeVisible();
+    await expect(page.getByText("Recent log")).toBeVisible();
     const activityReads: string[] = [];
     page.on("request", (request) => {
       if (request.url().includes("/api/activities"))
@@ -176,9 +176,9 @@ test.describe("Full app navigation", () => {
   }) => {
     await page.getByRole("button", { name: /sign out/i }).click();
     await expect(page.getByText("Sign in to continue")).toBeVisible();
-    await expect(page.getByText("Recent Activities")).not.toBeVisible();
+    await expect(page.getByText("Recent log")).not.toBeVisible();
     await page.getByRole("button", { name: /sign in with google/i }).click();
-    await expect(page.getByText("Recent Activities")).toBeVisible();
+    await expect(page.getByText("Recent log")).toBeVisible();
   });
 
   test("updates the sidebar when crossing the mobile breakpoint", async ({
@@ -207,7 +207,7 @@ test.describe("Full app navigation", () => {
 
   test("full navigation cycle through all pages", async ({ page }) => {
     // Dashboard
-    await expect(page.getByText("Total Activities")).toBeVisible();
+    await expect(page.getByText("All time")).toBeVisible();
 
     // Charts
     await page.getByRole("link", { name: /charts/i }).click();
@@ -231,6 +231,6 @@ test.describe("Full app navigation", () => {
 
     // Back to Dashboard
     await page.getByRole("link", { name: /dashboard/i }).click();
-    await expect(page.getByText("Recent Activities")).toBeVisible();
+    await expect(page.getByText("Recent log")).toBeVisible();
   });
 });

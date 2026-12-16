@@ -1,33 +1,48 @@
 import * as z from "zod/mini";
+import { LIMITS } from "../../../../shared/constants";
 
 export const categoryOptionSchema = z.object({
-  name: z.string().check(z.minLength(1, "Category is required")),
+  name: z.string().check(z.minLength(1, "Select an activity name")),
   categoryName: z.string(),
-  categoryId: z.string().check(z.minLength(1, "Category ID is required")),
+  categoryId: z.string(),
   active: z.boolean(),
 });
 
 export const dateSchema = z.date({ error: "Date is required" });
 
-export const activityFormSchema = z.object({
+export const timeSpentSchema = z.string().check(
+  z.refine((value) => {
+    const trimmed = value.trim();
+    if (trimmed === "") return true;
+    const numeric = Number(trimmed);
+    return (
+      Number.isFinite(numeric) &&
+      numeric >= 0 &&
+      numeric <= LIMITS.MAX_TIME_SPENT
+    );
+  }, `Enter minutes between 0 and ${LIMITS.MAX_TIME_SPENT}`)
+);
+
+export const descriptionSchema = z
+  .string()
+  .check(
+    z.maxLength(
+      LIMITS.DESCRIPTION_MAX,
+      `Keep notes under ${LIMITS.DESCRIPTION_MAX} characters`
+    )
+  );
+
+const activityFormSchema = z.object({
   date: dateSchema,
   category: categoryOptionSchema,
 });
 
 export const detailedActivityFormSchema = z.extend(activityFormSchema, {
   intensity: z.enum(["low", "medium", "high", ""]),
-  timeSpent: z
-    .string()
-    .check(
-      z.refine(
-        (v) => v === "" || (!isNaN(Number(v)) && Number(v) >= 0),
-        "Must be a non-negative number"
-      )
-    ),
-  description: z.string().check(z.maxLength(500)),
+  timeSpent: timeSpentSchema,
+  description: descriptionSchema,
 });
 
-export type ActivityFormValues = z.infer<typeof activityFormSchema>;
 export type DetailedActivityFormValues = z.infer<
   typeof detailedActivityFormSchema
 >;
