@@ -59,7 +59,7 @@ export function WeeklyHeatmap({
           Roving tabindex keeps keyboard traversal to a single Tab stop.
         */}
         <div
-          className="flex flex-wrap gap-x-1 gap-y-0 xl:grid xl:grid-cols-[repeat(52,minmax(0,1fr))] xl:gap-x-[3px]"
+          className="flex flex-wrap gap-x-1 gap-y-1.5 xl:grid xl:grid-cols-[repeat(52,minmax(0,1fr))] xl:gap-x-[3px] xl:gap-y-0"
           role="group"
           aria-label={`Weekly activity heatmap, last ${buckets.length} weeks`}
           aria-describedby={summaryId}

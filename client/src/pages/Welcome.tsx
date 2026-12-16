@@ -33,7 +33,7 @@ function WelcomeBody({ displayName }: { displayName?: string | null }) {
     return (
       <div className="space-y-6">
         <header>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold heading-gradient">
             Welcome{displayName ? `, ${displayName}` : ""}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -49,7 +49,7 @@ function WelcomeBody({ displayName }: { displayName?: string | null }) {
     <div className="mx-auto max-w-6xl space-y-8">
       <header className="flex flex-col gap-4 border-b border-border/80 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
+          <h1 className="text-2xl sm:text-3xl font-bold heading-gradient">
             Welcome{displayName ? `, ${displayName}` : ""}
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
