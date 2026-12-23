@@ -10,7 +10,7 @@
     "build:e2e": "bun run generate-routes && bun run lint && E2E=true vite build",
     "build-storybook": "bun run generate-routes && bun run lint && storybook build",
     "generate-routes": "tsr generate",
-    "lint": "bun lint --no-script --type-aware --type-check --deny-warnings",
+    "lint": "bun lint --no-script --type-aware --type-check --deny-warnings . ../shared",
     "prepare": "bun run generate-routes",
     "serve": "vite preview --outDir build/client",
     "serve:e2e": "vite preview --outDir build/client --port 3000",

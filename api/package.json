@@ -6,7 +6,7 @@
   "main": "dist/functions/**/*.js",
   "scripts": {
     "build": "bun build.mjs",
-    "lint": "bun lint --no-script --type-aware --type-check --deny-warnings",
+    "lint": "bun lint --no-script --type-aware --type-check --deny-warnings . ../shared",
     "prestart": "bun run build",
     "start": "func start",
     "test": "bun test --parallel",
