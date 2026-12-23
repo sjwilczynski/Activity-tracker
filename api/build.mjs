@@ -24,10 +24,9 @@ const result = await Bun.build({
   minify: {
     whitespace: true,
     syntax: true,
-    // Bun 1.4.4 ignores keepNames, so retain identifiers for stable names.
+    // Bun 1.5 still ignores keepNames, so retain identifiers for stable names.
     identifiers: false,
   },
-  define: { "process.env.NODE_ENV": '"production"' },
   env: "disable",
   metafile: verbose,
 });

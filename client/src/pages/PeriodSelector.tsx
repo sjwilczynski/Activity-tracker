@@ -38,7 +38,7 @@ export function PeriodSelector({ periods, setPeriods, availableYears }: Props) {
   const [comparisonType, setComparisonType] = useState<"month" | "year">(
     "month"
   );
-  const [selectedMonth, setSelectedMonth] = useState<number>(
+  const [selectedMonth, setSelectedMonth] = useState<number>(() =>
     new Date().getMonth()
   );
   const [selectedYear, setSelectedYear] = useState<string>(

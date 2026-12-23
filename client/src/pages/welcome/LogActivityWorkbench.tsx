@@ -45,7 +45,7 @@ type Props = {
 };
 
 export function LogActivityWorkbench({ metrics, hasHistory }: Props) {
-  const today = startOfDay(new Date());
+  const [today] = useState(() => startOfDay(new Date()));
   const todayStr = lightFormat(today, "yyyy-MM-dd");
   const [showDetails, setShowDetails] = useState(false);
   const [initialDefaults] = useState(() =>

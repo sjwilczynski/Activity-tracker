@@ -5,8 +5,5 @@
   "azureFunctions.projectLanguage": "TypeScript",
   "azureFunctions.projectRuntime": "~4",
   "debug.internalConsoleOptions": "neverOpen",
-  "js/ts.experimental.useTsgo": true,
-  "[javascript][javascriptreact][typescript][typescriptreact][json][jsonc]": {
-    "editor.defaultFormatter": "oxc.oxc-vscode"
-  }
+  "js/ts.experimental.useTsgo": true
 }

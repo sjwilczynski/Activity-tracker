@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from "bun:test";
 import { assignActivityName } from "../../shared/activity-names";
 import { validateImportData } from "../../shared/backup";
 import { validateCategory } from "../../shared/record-validation";

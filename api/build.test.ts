@@ -1,3 +1,4 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import {
@@ -13,7 +14,6 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
 const apiRoot = import.meta.dirname;
 const root = mkdtempSync(join(tmpdir(), "activity-tracker-build-"));
@@ -87,8 +87,7 @@ beforeAll(() => {
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("Bun API tooling", () => {
-  it("checks the API with both Bun and TypeScript 7", () => {
-    expectSuccess(run("bun", ["run", "typecheck"]));
+  it("checks the API with TypeScript 7", () => {
     expectSuccess(run(join(apiRoot, "node_modules/.bin/tsc"), ["--noEmit"]));
   }, 60_000);
 

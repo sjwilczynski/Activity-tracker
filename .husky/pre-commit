@@ -1,1 +1,1 @@
-bun run pre-commit
+bun lint --no-script --staged --type-aware --type-check --fix --deny-warnings && bun fmt --no-script --staged

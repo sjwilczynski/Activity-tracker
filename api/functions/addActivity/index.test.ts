@@ -1,5 +1,5 @@
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { HttpRequest } from "@azure/functions";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // These modules transitively import firebase/firebase.ts, which calls
 // initializeApp() at load time and would crash without real credentials, so

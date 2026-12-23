@@ -18,11 +18,14 @@
       ],
       "project": ["**/*.ts"],
       "ignoreBinaries": ["func"],
-      "ignore": ["utils/defaultCategories.ts"]
+      "ignore": [
+        "firebase/firebaseConfig.d.json.ts",
+        "utils/defaultCategories.ts"
+      ]
     }
   },
   "ignore": ["**/mocks/**"],
-  "ignoreBinaries": ["check", "fmt"],
-  "ignoreDependencies": ["husky"],
+  "ignoreBinaries": ["fmt"],
+  "ignoreDependencies": ["eslint-plugin-storybook", "husky"],
   "ignoreExportsUsedInFile": true
 }

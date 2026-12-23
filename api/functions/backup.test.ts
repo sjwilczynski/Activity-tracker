@@ -1,5 +1,5 @@
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { HttpRequest } from "@azure/functions";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import { isImportDataValid } from "../../shared/backup";
 import { offlineSnapshot } from "../test-support/offlineSnapshot";
 import type { UserData } from "../utils/types";

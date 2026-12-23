@@ -17,9 +17,8 @@
     "knip": "knip",
     "format": "bun fmt",
     "format:check": "bun fmt --check",
-    "lint": "oxlint --type-aware --deny-warnings",
-    "lint:fix": "oxlint --type-aware --fix --deny-warnings",
-    "pre-commit": "lint-staged --allow-empty",
+    "lint": "bun lint --no-script --type-aware --type-check --deny-warnings",
+    "lint:fix": "bun lint --no-script --type-aware --type-check --fix --deny-warnings",
     "size-limit": "size-limit"
   },
   "devDependencies": {
@@ -27,24 +26,11 @@
     "eslint-plugin-storybook": "10.6.5",
     "husky": "9.1.7",
     "knip": "6.34.0",
-    "lint-staged": "^17.5.0",
-    "oxlint": "1.81.0",
-    "oxlint-tsgolint": "7.0.2001",
     "size-limit": "^13.0.3",
-    "typescript": "7.0.2"
-  },
-  "lint-staged": {
-    "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}": [
-      "oxlint --type-aware --fix --deny-warnings",
-      "bun fmt --no-error-on-unmatched-pattern",
-      "oxlint --type-aware --deny-warnings ."
-    ],
-    "!(*.{js,jsx,mjs,cjs,ts,tsx,mts,cts})": [
-      "bun fmt --no-error-on-unmatched-pattern"
-    ]
+    "typescript": "7.1.2"
   },
   "engines": {
-    "bun": ">=1.4.4",
+    "bun": ">=1.5.0",
     "node": "^22.22.1 || >=24.0.0"
   }
 }

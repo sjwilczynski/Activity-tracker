@@ -13,5 +13,5 @@ storybook-static
 chromatic.config.json
 client/.tanstack
 .playwright-mcp
-tsconfig.tsbuildinfo
+*.tsbuildinfo
 client/dev-dist

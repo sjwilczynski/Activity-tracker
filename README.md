@@ -30,7 +30,7 @@ A sports activity tracking web app for logging workouts, comparing performance a
 - **shadcn/ui** components built on Radix UI primitives
 - **cn** for Tailwind class merging, re-exported from `@/utils/cn`; Radix wrappers use per-primitive `radix-ui/*` imports.
 - **TanStack Charts** with SVG rendering, typed chart data, accessible legend buttons, keyboard point navigation, and reduced-motion-aware transitions
-- **Vite 8** as build tool with HMR and PWA plugin; **Bun's TypeScript 7 checker** runs separately
+- **Vite 8** as build tool with HMR and PWA plugin; **Bun** runs unified linting and type-checking (`bun lint --type-aware --type-check`)
 - **Storybook 10** with the official `@storybook/tanstack-react` framework and play functions for component and interaction testing
 - **Lucide React** for icons, **Sonner** for toast notifications, **cmdk** for command palette, **date-fns** for date utilities
 
@@ -48,9 +48,7 @@ A sports activity tracking web app for logging workouts, comparing performance a
 
 ## Quick Start
 
-Install Bun >=1.4.4 and a supported Node 22 (>=22.22.1) or Node 24+ runtime, plus Git
-2.32+ for lint-staged. Keep Node on PATH: some dependency lifecycle and build
-scripts invoke it even when run through Bun.
+Install Bun >=1.5.0 and Node 22 (>=22.22.1) or 24+ (kept on PATH for lifecycle and build scripts).
 
 ```bash
 bun install    # Install dependencies
@@ -191,7 +189,7 @@ The frontend uses **[Storybook's test addon](https://storybook.js.org/docs/writi
 - Storybook resets both mutable mock data and Sonner notifications before each
   story. Sonner replays active notifications when a new toaster mounts; without
   dismissal, a previous story's success message can falsely signal completion.
-- API tests use **Vitest** with an in-memory Firebase mock for fast, isolated database operation testing
+- API tests use **Bun's test runner** (`bun test`) with an in-memory Firebase mock for fast, isolated database operation testing
 - Regression coverage follows export -> upload -> restore and edit -> save -> read,
   rather than treating a success toast or closed dialog as proof of persistence.
   The Firebase adapter scenarios include cold-cache null snapshots, transaction
@@ -215,7 +213,7 @@ The frontend uses **[Storybook's test addon](https://storybook.js.org/docs/writi
 
 ```bash
 cd client && bun run test      # Storybook play function tests via Vitest + Playwright
-cd api && bun run test          # API unit tests (Vitest)
+cd api && bun run test          # API unit tests (bun test)
 cd client && bun run storybook  # Start Storybook on :6006 for interactive development
 ```
 
@@ -241,58 +239,28 @@ cd client && bun run storybook  # Start Storybook on :6006 for interactive devel
 
 ### Building
 
-React components are optimized by Oxc's native React Compiler
-(`oxc-transform-react`). It is experimental and pinned deliberately. A shared
-Vite plugin applies it to client code in both the app and Storybook, leaving JSX
-and Fast Refresh to their existing framework plugins. Babel may remain as a
-transitive framework dependency, but is not our React Compiler implementation.
-
 ```bash
 bun run --filter '*' build      # Build both frontend and API
-bun run --cwd client typecheck  # Generate route types, then bun check
-bun run --cwd api typecheck     # bun check (requires Firebase config)
 ```
 
-Client production, end-to-end and Storybook builds run the client typecheck
-first and stop on errors. CI also checks the client explicitly before tests;
-the deployment job checks the API after supplying its Firebase configuration.
-Development servers rely on editor TypeScript diagnostics rather than a Vite
-type-checking overlay. TypeScript 7 remains installed for editor tooling and the
-API's `tsc -w` watch script; CI and production builds use `bun check`.
+Client builds use Vite 8 (with `oxc-transform-react`), TanStack Router route
+generation (`tsr`), and `bun run lint` for type-checking. API builds use
+`Bun.build()` to emit Node 22 ESM bundles into `api/dist`. Commit
+`client/src/app/routeTree.gen.ts` after changing routes.
 
-The API uses `Bun.build()` to emit self-contained Node ESM bundles; Azure still
-runs them on Node 22. Bun does not downlevel syntax, so the API tests load every
-emitted function under Node with generated Firebase credentials and a test
-database URL. `bun run --cwd api build --verbose` prints Bun's dependency and
-output metadata. Identifier minification is disabled because Bun 1.4.4 ignores
-`keepNames`; whitespace and syntax minification remain enabled.
-
-`client/tsr.config.json` is shared by route generation and the Vite Router plugin.
-Commit `routeTree.gen.ts` after changing routes; CI rejects generated drift.
-Colocated tests/stories are excluded from route discovery. Browser tests explicitly
-prebundle Router, Query, and Zod to avoid optimizer reloads when split routes load.
-Production and E2E builds use separate HTML entry modules; mock auth is excluded
-from the production entry.
-
-### Linting & Formatting
+### Linting, Typechecking & Formatting
 
 ```bash
-bun run lint                    # Oxlint with zero warnings
-bun run lint:fix                 # Apply safe lint fixes
+bun run lint                    # Type-aware lint + typecheck (zero warnings)
+bun run lint:fix                # Apply safe lint fixes + typecheck
 bun run format                  # Format with bun fmt
 bun run format:check            # Check formatting without writing
 ```
 
-Oxlint's recommended type-aware checks cover both workspaces. Oxlint and `bun fmt`
-run automatically on staged files via `lint-staged` + the Husky pre-commit hook,
-followed by a whole-project typed lint pass. Native rules cover TypeScript,
-React, and React Compiler; Storybook rules run through Oxlint's JS plugin API
-rather than a second linter. React deprecations use native type-aware checking,
-and component/hook factory checks use native `react/static-components`.
-`bun fmt` reuses `.oxfmtrc.json` to preserve the existing formatting settings.
-
-VS Code users should install the workspace's recommended Oxc and TypeScript
-Native extensions for matching formatting, linting, and TypeScript 7 diagnostics.
+`bun lint` (with `.oxlintrc.json` and `eslint-plugin-storybook`) and `bun fmt`
+(`.oxfmtrc.json`) cover both workspaces and run on staged files via Husky's
+pre-commit hook. TypeScript 7.1 is installed for editor diagnostics and `api`'s
+`tsc -w`.
 
 ## Deployment
 
@@ -302,7 +270,7 @@ The app is deployed on **Azure Static Web Apps** with CI/CD via GitHub Actions (
 
 1. **Install** — `bun install`
 2. **Firebase config** — Decodes `API_FIREBASE_CONFIG` secret into `api/firebase/firebaseConfig.json`
-3. **Typecheck** — `bun run --filter api typecheck`
+3. **Lint & Typecheck** — `bun run --filter api lint`
 4. **Build** — `bun run --filter '*' build` (client → `client/build/client`, API → `api/dist`)
 5. **Deploy** — Uses `@azure/static-web-apps-cli` to deploy:
    - Push to `main` → **production** environment

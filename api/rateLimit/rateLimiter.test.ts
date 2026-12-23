@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { RATE_LIMIT } from "../validation/constants";
 
 // Mock Firebase - factory must be inline

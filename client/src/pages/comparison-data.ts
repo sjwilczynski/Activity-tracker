@@ -17,15 +17,21 @@ export type ComparisonSeries = {
   buckets: readonly string[];
   points: { bucket: string; count: number }[];
 };
+export function getActiveComparisonRecords(
+  records: ActivityRecordWithId[],
+  asOf: Date = new Date()
+): ActivityRecordWithId[] {
+  const cutoff = endOfDay(asOf);
+  return records.filter((record) => record.active && record.date <= cutoff);
+}
+
 export function getComparisonSeries(
   records: ActivityRecordWithId[],
   periods: ComparisonPeriod[],
-  asOf: Date
+  asOf: Date = new Date()
 ): ComparisonSeries[] {
   const cutoff = endOfDay(asOf);
-  const active = records.filter(
-    (record) => record.active && record.date <= cutoff
-  );
+  const active = getActiveComparisonRecords(records, asOf);
   return periods.map((period) => {
     const monthly = period.type === "month" && period.month !== undefined;
     const start = new Date(period.year, monthly ? period.month! : 0, 1);

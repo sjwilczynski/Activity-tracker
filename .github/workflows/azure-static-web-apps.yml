@@ -24,8 +24,8 @@ jobs:
       - uses: ./.github/actions/setup
       - name: Setup Firebase Config
         run: echo "${{ secrets.API_FIREBASE_CONFIG }}" | base64 -d > api/firebase/firebaseConfig.json
-      - name: Typecheck API
-        run: bun run --filter api typecheck
+      - name: Lint & Typecheck API
+        run: bun run --filter api lint
       - name: Build All
         run: bun run --filter '*' build
       - name: Deploy to production

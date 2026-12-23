@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import type { ActivityMap, CategoryMap, UserPreferences } from "../utils/types";
 
 // In-memory Firebase mock

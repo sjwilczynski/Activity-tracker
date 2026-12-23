@@ -1,5 +1,4 @@
 {
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["unicorn", "typescript", "oxc", "react", "import"],
   "jsPlugins": ["eslint-plugin-storybook"],
   "categories": {
@@ -111,6 +110,19 @@
         "storybook/story-exports": "error",
         "storybook/use-storybook-expect": "error",
         "storybook/use-storybook-testing-library": "error"
+      }
+    },
+    {
+      "files": ["api/**/*.test.ts"],
+      "rules": {
+        "typescript/no-floating-promises": [
+          "error",
+          {
+            "allowForKnownSafeCalls": [
+              { "from": "package", "name": "mock", "package": "bun:test" }
+            ]
+          }
+        ]
       }
     },
     {
