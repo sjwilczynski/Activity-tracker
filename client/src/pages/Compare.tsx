@@ -1,6 +1,7 @@
 import { getRouteApi } from "@tanstack/react-router";
 import { endOfDay } from "date-fns";
 import { GitCompare } from "lucide-react";
+import { useState } from "react";
 import { ComparisonChart } from "@/components/visualization/Charts/ComparisonChart";
 import { ErrorView } from "../components/states/ErrorView";
 import { Loading } from "../components/states/Loading";
@@ -60,7 +61,7 @@ export const Compare = () => {
   const { isLoading, error, data } = useActivities();
   const search = getRouteApi("/_authenticated/compare").useSearch();
   const navigate = getRouteApi("/_authenticated/compare").useNavigate();
-  const today = new Date();
+  const [today] = useState(() => new Date());
 
   const periods = periodsFromParams(search.periods ?? null);
 

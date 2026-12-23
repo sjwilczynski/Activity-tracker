@@ -23,6 +23,6 @@
   },
   "ignore": ["**/mocks/**"],
   "ignoreBinaries": ["check", "fmt"],
-  "ignoreDependencies": ["husky"],
+  "ignoreDependencies": ["eslint-plugin-storybook", "husky"],
   "ignoreExportsUsedInFile": true
 }

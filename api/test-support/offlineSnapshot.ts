@@ -1,7 +1,7 @@
+import { afterAll } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { deleteApp, initializeApp } from "firebase-admin/app";
 import { getDatabase } from "firebase-admin/database";
-import { afterAll } from "vitest";
 
 const app = initializeApp(
   {

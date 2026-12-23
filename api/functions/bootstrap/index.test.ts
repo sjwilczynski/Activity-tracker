@@ -1,5 +1,5 @@
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { HttpRequest } from "@azure/functions";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { getUserId, getUserData } = vi.hoisted(() => ({
   getUserId: vi.fn(),

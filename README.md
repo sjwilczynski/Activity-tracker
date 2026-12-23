@@ -48,9 +48,9 @@ A sports activity tracking web app for logging workouts, comparing performance a
 
 ## Quick Start
 
-Install Bun >=1.4.4 and a supported Node 22 (>=22.22.1) or Node 24+ runtime, plus Git
-2.32+ for lint-staged. Keep Node on PATH: some dependency lifecycle and build
-scripts invoke it even when run through Bun.
+Install Bun >=1.5.0 and a supported Node 22 (>=22.22.1) or Node 24+ runtime.
+Keep Node on PATH: some dependency lifecycle and build scripts invoke it even
+when run through Bun.
 
 ```bash
 bun install    # Install dependencies
@@ -191,7 +191,7 @@ The frontend uses **[Storybook's test addon](https://storybook.js.org/docs/writi
 - Storybook resets both mutable mock data and Sonner notifications before each
   story. Sonner replays active notifications when a new toaster mounts; without
   dismissal, a previous story's success message can falsely signal completion.
-- API tests use **Vitest** with an in-memory Firebase mock for fast, isolated database operation testing
+- API tests use **Bun's test runner** (`bun test --parallel`) with an in-memory Firebase mock for fast, isolated database operation testing
 - Regression coverage follows export -> upload -> restore and edit -> save -> read,
   rather than treating a success toast or closed dialog as proof of persistence.
   The Firebase adapter scenarios include cold-cache null snapshots, transaction
@@ -215,7 +215,7 @@ The frontend uses **[Storybook's test addon](https://storybook.js.org/docs/writi
 
 ```bash
 cd client && bun run test      # Storybook play function tests via Vitest + Playwright
-cd api && bun run test          # API unit tests (Vitest)
+cd api && bun run test          # API unit tests (bun test)
 cd client && bun run storybook  # Start Storybook on :6006 for interactive development
 ```
 
@@ -264,7 +264,7 @@ The API uses `Bun.build()` to emit self-contained Node ESM bundles; Azure still
 runs them on Node 22. Bun does not downlevel syntax, so the API tests load every
 emitted function under Node with generated Firebase credentials and a test
 database URL. `bun run --cwd api build --verbose` prints Bun's dependency and
-output metadata. Identifier minification is disabled because Bun 1.4.4 ignores
+output metadata. Identifier minification is disabled because Bun 1.5 still ignores
 `keepNames`; whitespace and syntax minification remain enabled.
 
 `client/tsr.config.json` is shared by route generation and the Vite Router plugin.
@@ -277,19 +277,20 @@ from the production entry.
 ### Linting & Formatting
 
 ```bash
-bun run lint                    # Oxlint with zero warnings
+bun run lint                    # bun lint with zero warnings
 bun run lint:fix                 # Apply safe lint fixes
 bun run format                  # Format with bun fmt
 bun run format:check            # Check formatting without writing
 ```
 
-Oxlint's recommended type-aware checks cover both workspaces. Oxlint and `bun fmt`
-run automatically on staged files via `lint-staged` + the Husky pre-commit hook,
-followed by a whole-project typed lint pass. Native rules cover TypeScript,
-React, and React Compiler; Storybook rules run through Oxlint's JS plugin API
-rather than a second linter. React deprecations use native type-aware checking,
-and component/hook factory checks use native `react/static-components`.
-`bun fmt` reuses `.oxfmtrc.json` to preserve the existing formatting settings.
+`bun lint` reads `.oxlintrc.json` for type-aware checks across both workspaces.
+`bun lint --no-script --staged --fix --deny-warnings` and `bun fmt --no-script --staged`
+run automatically on staged files via the Husky pre-commit hook. Native rules
+cover TypeScript, React, and React Compiler; Storybook rules run through
+`eslint-plugin-storybook` via `jsPlugins` rather than a second linter. React
+deprecations use native type-aware checking, and component/hook factory checks
+use native `react/static-components`. `bun fmt` reuses `.oxfmtrc.json` to
+preserve the existing formatting settings.
 
 VS Code users should install the workspace's recommended Oxc and TypeScript
 Native extensions for matching formatting, linting, and TypeScript 7 diagnostics.

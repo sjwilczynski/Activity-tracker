@@ -1,6 +1,6 @@
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { HttpRequest } from "@azure/functions";
 import { FirebaseAuthError, type Auth } from "firebase-admin/auth";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { verifyIdToken, getUserData, checkRateLimit } = vi.hoisted(() => ({
   verifyIdToken: vi.fn<Auth["verifyIdToken"]>(),

@@ -1,5 +1,5 @@
+import { beforeEach, describe, expect, it, vi } from "bun:test";
 import { HttpRequest } from "@azure/functions";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import { findRenameTarget } from "../../shared/activity-names";
 import { offlineSnapshot } from "../test-support/offlineSnapshot";
 import type { ActivityMap, CategoryMap } from "../utils/types";
