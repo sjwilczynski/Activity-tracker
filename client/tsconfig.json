@@ -12,6 +12,6 @@
       "@/*": ["./src/*"]
     }
   },
-  "include": ["src", "vite", ".storybook", "../shared/**/*.ts"],
+  "include": ["src", "vite", ".storybook/**/*", "e2e", "../shared/**/*.ts"],
   "exclude": ["node_modules", "build", "storybook-static"]
 }

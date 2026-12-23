@@ -6,18 +6,18 @@
   "type": "module",
   "scripts": {
     "analyze": "bunx vite-bundle-analyzer -m static -d gzip -o false",
-    "build": "bun run typecheck && vite build",
-    "build:e2e": "bun run typecheck && E2E=true vite build",
-    "build-storybook": "bun run typecheck && storybook build",
+    "build": "bun run generate-routes && bun run lint && vite build",
+    "build:e2e": "bun run generate-routes && bun run lint && E2E=true vite build",
+    "build-storybook": "bun run generate-routes && bun run lint && storybook build",
     "generate-routes": "tsr generate",
+    "lint": "bun lint --no-script --type-aware --type-check --deny-warnings",
     "prepare": "bun run generate-routes",
     "serve": "vite preview --outDir build/client",
     "serve:e2e": "vite preview --outDir build/client --port 3000",
     "start": "vite",
     "storybook": "storybook dev -p 6006",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "typecheck": "bun run generate-routes && bun check"
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@tanstack/charts": "1.1.0",
@@ -64,7 +64,7 @@
     "playwright": "^1.63.0",
     "storybook": "10.6.5",
     "tailwindcss": "^4.3.3",
-    "typescript": "7.0.2",
+    "typescript": "7.1.2",
     "vite": "^8.3.5",
     "vite-plugin-pwa": "^1.3.0",
     "vitest": "5.0.5"

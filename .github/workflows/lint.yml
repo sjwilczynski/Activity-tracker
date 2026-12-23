@@ -17,7 +17,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - name: lint
+      - name: Generate routes
+        run: bun run --cwd client generate-routes
+      - name: Check generated routes
+        run: git diff --exit-code -- client/src/app/routeTree.gen.ts
+      - name: lint & typecheck
         run: bun run lint
       - name: formatting
         run: bun run format:check

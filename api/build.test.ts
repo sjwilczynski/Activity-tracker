@@ -59,6 +59,12 @@ beforeAll(() => {
     join(apiRoot, "../tsconfig.base.json"),
     join(root, "tsconfig.base.json")
   );
+  cpSync(join(apiRoot, "../.oxlintrc.json"), join(root, ".oxlintrc.json"));
+  symlinkSync(
+    join(apiRoot, "../node_modules"),
+    join(root, "node_modules"),
+    "dir"
+  );
   symlinkSync(join(apiRoot, "node_modules"), join(api, "node_modules"), "dir");
 
   // Generated only in the isolated fixture, never production credentials.
@@ -88,7 +94,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe("Bun API tooling", () => {
   it("checks the API with both Bun and TypeScript 7", () => {
-    expectSuccess(run("bun", ["run", "typecheck"]));
+    expectSuccess(run("bun", ["run", "lint"]));
     expectSuccess(run(join(apiRoot, "node_modules/.bin/tsc"), ["--noEmit"]));
   }, 60_000);
 

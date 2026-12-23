@@ -1,4 +1,4 @@
-import type { Preview } from "@storybook/tanstack-react";
+import type { Decorator, Preview } from "@storybook/tanstack-react";
 import MockDate from "mockdate";
 import { RequestHandler } from "msw";
 import { mswLoader } from "msw-storybook-addon/csf3";
@@ -51,8 +51,11 @@ const preview: Preview<typeof routeTree> = {
       router: {
         route: routeTree,
         path: "/welcome",
-        context: ({ storyContext }) =>
-          storyContext.loaded.services.routerContext,
+        context: ({
+          storyContext,
+        }: {
+          storyContext: Parameters<Decorator>[1];
+        }) => storyContext.loaded.services.routerContext,
         routeOverrides: { "/_authenticated": { component: StoryLayout } },
       },
     },
@@ -61,9 +64,10 @@ const preview: Preview<typeof routeTree> = {
   loaders: [
     async (context) => {
       resetStoryData();
+      const mswParam = context.parameters.msw;
       const overrides = z
         .array(z.instanceof(RequestHandler))
-        .parse(context.parameters.msw?.handlers ?? []);
+        .parse(Array.isArray(mswParam) ? mswParam : (mswParam?.handlers ?? []));
       await loadMocks({
         ...context,
         parameters: {

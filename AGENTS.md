@@ -8,10 +8,8 @@ Sports activity tracking web app (React 19 + Azure Functions + Firebase).
 bun install                       # Install dependencies
 bun run dev                       # Start frontend (:3000) and API (:7071)
 bun run --filter '*' build        # Build both workspaces
-bun run --cwd client typecheck    # Route typegen + bun check
-bun run --cwd api typecheck       # bun check (needs Firebase config)
-bun run lint                      # bun lint (zero warnings)
-bun run lint:fix                  # Apply safe lint fixes
+bun run lint                      # Type-aware lint + typecheck (zero warnings)
+bun run lint:fix                  # Apply safe lint fixes + typecheck
 bun run format                    # Format with bun fmt
 bun run format:check              # Check formatting without writing
 cd client && bun run test         # Run Storybook vitest tests
@@ -46,8 +44,7 @@ Use Bun >=1.5.0 and a supported Node 22 (>=22.22.1) or 24+ runtime on PATH. Bun 
 - **Mutations**: Typed Query mutations own write/reconciliation behavior (and return created records when callers need IDs); UI callers own feedback and dialog dismissal.
 - **Forms**: Use `@tanstack/react-form` (`useActivityForm` / `withActivityForm` for shared activity field groups), `zod/mini` schemas + `toActivityRecordServer` in `components/forms/schemas.ts`, and adapters in `components/forms/adapters/`. Do not mirror props or mutation state into refs via `useEffect`, and do not import from `pages/` into `components/`.
 - **State**: Server state via React Query. Client preferences (theme, chart grouping) stored in Firebase and accessed via React Query hooks — no separate client state library.
-- **Tooling**: Bun's formatter reads `.oxfmtrc.json` and `bun lint` reads `.oxlintrc.json` for type-aware linting across both workspaces. TypeScript 7 remains for editor tooling and the API watch script. Prefer native lint rules; use `.oxlintrc.json`'s `jsPlugins` for remaining rule coverage (`eslint-plugin-storybook`).
-- **Type checks**: Keep `bun check` separate from type-aware linting. Client builds and CI enforce it after route type generation; API deployment CI enforces it after providing Firebase config.
+- **Tooling**: Built-in `bun lint` (type-aware lint + typecheck via `.oxlintrc.json` + `eslint-plugin-storybook`) and `bun fmt` (`.oxfmtrc.json`). TypeScript 7.1 is installed for editor tooling and `api`'s `tsc -w`.
 
 ## Testing
 
@@ -56,8 +53,7 @@ Use Bun >=1.5.0 and a supported Node 22 (>=22.22.1) or 24+ runtime on PATH. Bun 
 - `storybook` (browser, Chromium): Native `@storybook/tanstack-react` framework with play functions via `@storybook/addon-vitest`. Configure routes with `parameters.tanstack.router`; put router-dependent layouts inside `render`, not outer decorators. MSW mocks API. Use `storybook/test` for assertions and deterministic data (seeded PRNG). Stories live in `*.stories.tsx`.
 - `unit` (node): plain `*.test.ts(x)` files for pure logic that needs no DOM/browser (e.g. query options, `apiClient`). Stub `global.fetch` instead of MSW.
 
-**API**: `bun test --parallel` unit tests (`bun:test`) for validation, rate limiting, database CRUD. Handler tests must mock `firebase/firebase` (and modules importing it) since it calls `initializeApp()` at load.
-Bundle tests load every emitted function under Node with generated credentials and an explicit test `databaseURL`; Firebase initialization needs both even when requests are rejected before database access.
+**API**: `bun test` (`bun:test`) unit and bundle tests for validation, rate limiting, and database CRUD. Handler tests mock `firebase/firebase` (and modules importing it) since it calls `initializeApp()` at load.
 
 All new code should include tests.
 
