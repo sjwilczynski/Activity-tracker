@@ -292,8 +292,9 @@ deprecations use native type-aware checking, and component/hook factory checks
 use native `react/static-components`. `bun fmt` reuses `.oxfmtrc.json` to
 preserve the existing formatting settings.
 
-VS Code users should install the workspace's recommended Oxc and TypeScript
-Native extensions for matching formatting, linting, and TypeScript 7 diagnostics.
+VS Code users should install the workspace's recommended TypeScript Native
+extension for TypeScript 7 diagnostics; linting and formatting run via Bun's
+built-in CLI (`bun run lint`, `bun run format`) and the Husky pre-commit hook.
 
 ## Deployment
 

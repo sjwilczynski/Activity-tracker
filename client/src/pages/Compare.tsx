@@ -1,7 +1,5 @@
 import { getRouteApi } from "@tanstack/react-router";
-import { endOfDay } from "date-fns";
 import { GitCompare } from "lucide-react";
-import { useState } from "react";
 import { ComparisonChart } from "@/components/visualization/Charts/ComparisonChart";
 import { ErrorView } from "../components/states/ErrorView";
 import { Loading } from "../components/states/Loading";
@@ -26,7 +24,10 @@ import {
   periodsFromParams,
   periodsToParam,
 } from "./compare-utils";
-import { getComparisonSeries } from "./comparison-data";
+import {
+  getActiveComparisonRecords,
+  getComparisonSeries,
+} from "./comparison-data";
 import { PeriodSelector } from "./PeriodSelector";
 
 function getMostActiveTimeUnit(
@@ -61,7 +62,6 @@ export const Compare = () => {
   const { isLoading, error, data } = useActivities();
   const search = getRouteApi("/_authenticated/compare").useSearch();
   const navigate = getRouteApi("/_authenticated/compare").useNavigate();
-  const [today] = useState(() => new Date());
 
   const periods = periodsFromParams(search.periods ?? null);
 
@@ -86,16 +86,13 @@ export const Compare = () => {
 
   const availableYears = data ? getAvailableYears(data) : [];
 
-  const activeData = data
-    ? data.filter((a) => a.active && a.date <= endOfDay(today))
-    : [];
-
   if (isLoading) return <Loading />;
   if (error) return <ErrorView error={error} />;
   if (!data?.length) return <NoActivitiesPage />;
 
+  const activeData = getActiveComparisonRecords(data);
   const isMonthMode = periods.length > 0 ? periods[0].type === "month" : true;
-  const series = getComparisonSeries(data, periods, today);
+  const series = getComparisonSeries(data, periods);
 
   return (
     <div className="space-y-4 sm:space-y-6">
