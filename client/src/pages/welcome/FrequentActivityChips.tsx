@@ -1,8 +1,6 @@
-import {
-  getActivityColorToken,
-  getActivityGlyph,
-} from "../../utils/activity-appearance";
+import { getActivityGlyph } from "../../utils/activity-appearance";
 import { cn } from "../../utils/cn";
+import { getActivityColorToken } from "../../utils/colors";
 import type { FrequentActivity } from "./welcome-metrics";
 
 type Props = {

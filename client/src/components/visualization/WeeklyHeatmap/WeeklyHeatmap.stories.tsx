@@ -99,6 +99,27 @@ export const Default: Story = {
     await expect(prevWeek).toHaveAttribute("aria-pressed", "true");
     await expect(canvas.getByText(/2 active entries/i)).toBeInTheDocument();
 
+    // One shared floating readout appears for the focused week and dismisses on Escape without moving focus.
+    const readout = canvas.getByRole("tooltip");
+    await expect(readout).toHaveTextContent(/Jun 3 – Jun 9, 2024/);
+    await expect(readout).toHaveTextContent(/2 activities/);
+    await userEvent.keyboard("{Escape}");
+    await expect(canvas.queryByRole("tooltip")).not.toBeInTheDocument();
+    await expect(prevWeek).toHaveFocus();
+
+    // Hovering another week updates the shared readout without changing keyboard selection.
+    const maxWeek = canvas.getByRole("button", {
+      name: /9 activities/,
+    });
+    await userEvent.hover(maxWeek);
+    await expect(canvas.getByRole("tooltip")).toHaveTextContent(/9 activities/);
+    await expect(canvas.getByText(/9 active entries/i)).toBeInTheDocument();
+    await expect(prevWeek).toHaveAttribute("aria-pressed", "true");
+    await expect(maxWeek).toHaveAttribute("aria-pressed", "false");
+    await userEvent.unhover(maxWeek);
+    await expect(canvas.queryByRole("tooltip")).not.toBeInTheDocument();
+    await expect(canvas.getByText(/2 active entries/i)).toBeInTheDocument();
+
     // The legend is present with explicit bucket thresholds.
     await expect(canvas.getByText("Less")).toBeInTheDocument();
     await expect(canvas.getByText("More")).toBeInTheDocument();

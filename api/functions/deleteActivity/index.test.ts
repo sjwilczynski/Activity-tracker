@@ -14,26 +14,30 @@ vi.mock("../../authorization/firebaseAuthorization", () => ({
   getUserId: vi.fn(async () => "user-1"),
 }));
 
-const { deleteActivityFromDB, ActivityNotFoundError } = vi.hoisted(() => {
-  class MockActivityNotFoundError extends Error {
-    constructor(id: string) {
-      super(`Unable to find activity with id ${id}`);
-      this.name = "ActivityNotFoundError";
-    }
-  }
-  return {
-    deleteActivityFromDB: vi.fn(),
-    ActivityNotFoundError: MockActivityNotFoundError,
-  };
-});
+import type { RateLimitResult } from "../../rateLimit/rateLimiter";
+
+const { checkRateLimit } = vi.hoisted(() => ({
+  checkRateLimit: vi.fn<() => Promise<RateLimitResult>>(async () => ({
+    allowed: true,
+  })),
+}));
+
+vi.mock("../../rateLimit/rateLimiter", () => ({
+  checkRateLimit,
+  getRateLimitHeaders: vi.fn(() => ({ "Retry-After": "42" })),
+}));
+
+const { deleteActivityFromDB } = vi.hoisted(() => ({
+  deleteActivityFromDB: vi.fn(),
+}));
 
 vi.mock("../../database/firebaseDB", () => ({
-  ActivityNotFoundError,
   firebaseDB: {
     deleteActivity: deleteActivityFromDB,
   },
 }));
 
+import { ActivityNotFoundError } from "../../database/errors";
 import { deleteActivity } from "./index";
 
 function makeRequest(activityId = "act-1"): HttpRequest {
@@ -48,6 +52,20 @@ function makeRequest(activityId = "act-1"): HttpRequest {
 describe("deleteActivity", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    checkRateLimit.mockResolvedValue({ allowed: true });
+  });
+
+  it("enforces rate limiting before deleting", async () => {
+    checkRateLimit.mockResolvedValueOnce({
+      allowed: false,
+      retryAfterMs: 42_000,
+    });
+
+    const response = await deleteActivity(makeRequest("act-1"));
+
+    expect(response.status).toBe(429);
+    expect(response.headers).toEqual({ "Retry-After": "42" });
+    expect(deleteActivityFromDB).not.toHaveBeenCalled();
   });
 
   it("returns 404 when the activity does not exist", async () => {

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
-import { useRequestConfig } from "../useRequestConfig";
+import { useAuthContext } from "../../../auth";
+import type { GetAuthToken } from "../../apiClient";
 import { updatePreferencesMutationOptions } from "./preference-mutations";
 
 export const useUserPreferences = () => {
@@ -9,13 +10,16 @@ export const useUserPreferences = () => {
 };
 
 export const useUpdatePreferences = () => {
-  const getConfig = useRequestConfig();
+  const { getIdToken } = useAuthContext();
   const queryClient = useQueryClient();
+  const getAuthToken: GetAuthToken =
+    getIdToken ??
+    (() => Promise.reject(new Error("No function to fetch the auth token")));
 
   return useMutation(
     updatePreferencesMutationOptions({
       queryClient,
-      getAuthToken: async () => (await getConfig())["x-auth-token"],
+      getAuthToken,
     })
   );
 };

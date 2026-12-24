@@ -1,5 +1,5 @@
 import { isValid, lightFormat, parseISO } from "date-fns";
-import { periodsFromParams, periodsToParam } from "../pages/compare-utils";
+import { periodsFromParams, periodsToParam } from "../data/comparison";
 
 export type AppSearch = {
   startDate?: string;

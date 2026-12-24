@@ -30,7 +30,7 @@ Use Bun >=1.5.0 and a supported Node 22 (>=22.22.1) or 24+ runtime on PATH. Bun 
 - `components/ui/` — shadcn/ui primitives (no stories or tests needed for these)
 - `components/` — Domain components: `forms/`, `table/EditableTableRow/`, `visualization/` (incl. `WeeklyHeatmap/` — 52-week activity heatmap on the dashboard), `navigation/`, `states/`, `styles/`
 - `data/` — React Query hooks, API functions, types (`types.ts`), Zod validation
-- `pages/` — Page components + split utility modules (e.g., `compare-utils.ts`, `PeriodSelector.tsx`, settings tabs)
+- `pages/` — Page components + split UI modules (e.g., `PeriodSelector.tsx`, settings tabs)
 - `mocks/` — MSW handlers and mock data for Storybook
 - `utils/` — Shared utilities (`cn`, colors, icons, chart hooks)
 
@@ -42,7 +42,7 @@ Use Bun >=1.5.0 and a supported Node 22 (>=22.22.1) or 24+ runtime on PATH. Bun 
 - **File size**: Keep under ~250 lines. Split into focused modules.
 - **Route data**: Construct concrete query options in route context and reuse them in loaders and Query observers. Keep imperative `"static"` freshness overrides out of shared observer options.
 - **Mutations**: Typed Query mutations own write/reconciliation behavior (and return created records when callers need IDs); UI callers own feedback and dialog dismissal.
-- **Forms**: Use `@tanstack/react-form` (`useActivityForm` / `withActivityForm` for shared activity field groups), `zod/mini` schemas + `toActivityRecordServer` in `components/forms/schemas.ts`, and adapters in `components/forms/adapters/`. Do not mirror props or mutation state into refs via `useEffect`, and do not import from `pages/` into `components/`.
+- **Forms**: Use `@tanstack/react-form` (`useActivityForm` / `withActivityForm` for shared activity field groups), `zod/mini` schemas + `toActivityRecordServer` in `components/forms/schemas.ts`, and adapters in `components/forms/adapters/`. Do not mirror props or mutation state into refs via `useEffect`.
 - **State**: Server state via React Query. Client preferences (theme, chart grouping) stored in Firebase and accessed via React Query hooks — no separate client state library.
 - **Tooling**: Built-in `bun lint` (type-aware lint + typecheck via `.oxlintrc.json` + `eslint-plugin-storybook`) and `bun fmt` (`.oxfmtrc.json`). TypeScript 7.1 is installed for editor tooling and `api`'s `tsc -w`.
 

@@ -4,14 +4,17 @@ import {
   reassignCategory,
   renameActivityName,
 } from "../../shared/activity-names";
+import { LIMITS } from "../../shared/constants";
 import { database } from "../firebase/firebase";
 import type { ActivityMap, CategoryMap, RenameOptions } from "../utils/types";
+import { CategoryNotFoundError } from "./errors";
 
 type StoredUser = { activity?: ActivityMap; categories?: CategoryMap };
 
 async function transact<T>(
   path: string,
-  change: (current: T) => T
+  change: (current: T) => T,
+  onEmpty?: () => Error
 ): Promise<void> {
   let failure: { error: unknown } | undefined;
   const result = await database.ref(path).transaction((current: T | null) => {
@@ -28,10 +31,60 @@ async function transact<T>(
   });
   if (failure) throw failure.error;
   if (!result.committed || result.snapshot.val() === null) {
-    throw new ActivityNameConflict(
-      "Activity data no longer exists. Refresh and try again."
+    throw (
+      onEmpty?.() ??
+      new ActivityNameConflict(
+        "Activity data no longer exists. Refresh and try again."
+      )
     );
   }
+}
+
+function addActivityName(
+  categories: CategoryMap,
+  categoryId: string,
+  activityName: string
+): CategoryMap {
+  for (const [catId, cat] of Object.entries(categories)) {
+    if ((cat.activityNames ?? []).includes(activityName)) {
+      if (catId === categoryId) return categories;
+      throw new ActivityNameConflict(
+        `Activity name "${activityName}" already belongs to category "${cat.name}"`
+      );
+    }
+  }
+
+  const target = categories[categoryId];
+  if (!target) {
+    throw new CategoryNotFoundError(categoryId);
+  }
+
+  const existingNames = target.activityNames ?? [];
+  if (existingNames.length >= LIMITS.MAX_ACTIVITY_NAMES_PER_CATEGORY) {
+    throw new ActivityNameConflict(
+      `Category cannot have more than ${LIMITS.MAX_ACTIVITY_NAMES_PER_CATEGORY} activity names`
+    );
+  }
+
+  return {
+    ...categories,
+    [categoryId]: {
+      ...target,
+      activityNames: [...existingNames, activityName],
+    },
+  };
+}
+
+export async function addActivityNameToCategory(
+  userId: string,
+  categoryId: string,
+  activityName: string
+): Promise<void> {
+  await transact<CategoryMap>(
+    `/users/${userId}/categories`,
+    (current) => addActivityName(current, categoryId, activityName),
+    () => new CategoryNotFoundError(categoryId)
+  );
 }
 
 export async function bulkRenameActivities(

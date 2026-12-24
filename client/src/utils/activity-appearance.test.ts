@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { getActivityMonogram } from "./activity-appearance";
 import {
+  getActivityChartColor,
   getActivityColorToken,
-  getActivityMonogram,
-} from "./activity-appearance";
+  getCategoryColorToken,
+} from "./colors";
 
 describe("getActivityColorToken", () => {
   it("returns one shared muted token for inactive activities regardless of name", () => {
@@ -17,6 +19,10 @@ describe("getActivityColorToken", () => {
     const second = getActivityColorToken("  siłka  ");
     expect(first).toEqual(second);
     expect(first).not.toEqual(getActivityColorToken("Siłka", false));
+    expect(getActivityChartColor("Siłka")).toBe(first.chartHex);
+    expect(getCategoryColorToken("Sports", false)).toEqual(
+      getActivityColorToken("Other", false)
+    );
   });
 });
 

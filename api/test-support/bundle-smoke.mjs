@@ -35,6 +35,7 @@ for (const { metadata, handler } of registered.values()) {
       {}
     );
     assert.equal(response.status, 401, metadata.name);
+    assert.equal(response.body, "Unauthorized", metadata.name);
   }
 }
 

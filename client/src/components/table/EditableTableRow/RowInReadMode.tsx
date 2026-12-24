@@ -5,7 +5,7 @@ import { useDeleteActivity } from "../../../data/mutations";
 import { useFeedbackToast } from "../../../hooks/useFeedbackToast";
 import { getActivityGlyph } from "../../../utils/activity-appearance";
 import { cn } from "../../../utils/cn";
-import { getActivityColor } from "../../../utils/colors";
+import { getActivityColorToken } from "../../../utils/colors";
 import { CategoryBadge } from "../../CategoryBadge";
 import { IntensityBadge } from "../../IntensityBadge";
 import { Button } from "../../ui/button";
@@ -25,7 +25,7 @@ export const RowInReadMode = ({
 }: Props) => {
   const mutation = useDeleteActivity();
   const { isPending: isDeleting, isError, isSuccess } = mutation;
-  const color = getActivityColor(record.name);
+  const token = getActivityColorToken(record.name, record.active);
 
   useFeedbackToast(
     { isSuccess, isError },
@@ -62,8 +62,12 @@ export const RowInReadMode = ({
       )}
     >
       <div
-        className="flex size-9 shrink-0 items-center justify-center rounded-full"
-        style={{ backgroundColor: `${color}18`, color }}
+        className={cn(
+          "flex size-9 shrink-0 items-center justify-center rounded-lg border",
+          token.chipBg,
+          token.text,
+          token.border
+        )}
       >
         {getActivityGlyph(record.name, record.active)}
       </div>
@@ -71,7 +75,7 @@ export const RowInReadMode = ({
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
           <p className="font-medium capitalize text-sm">{record.name}</p>
-          <CategoryBadge name={categoryName} />
+          <CategoryBadge name={categoryName} active={record.active} />
         </div>
         {record.description && (
           <p className="text-xs text-muted-foreground line-clamp-1">

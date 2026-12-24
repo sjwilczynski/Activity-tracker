@@ -9,18 +9,15 @@ import {
   type UserPreferences,
 } from "../utils/types";
 import {
+  addActivityNameToCategory,
   bulkAssignCategory,
   bulkReassignCategory,
   bulkRenameActivities,
 } from "./activityNames";
+import { ActivityNotFoundError, CategoryNotFoundError } from "./errors";
 import type { Database } from "./types";
 
-export class ActivityNotFoundError extends Error {
-  constructor(activityId: string) {
-    super(`Unable to find activity with id ${activityId}`);
-    this.name = "ActivityNotFoundError";
-  }
-}
+export { ActivityNotFoundError, CategoryNotFoundError };
 
 const activityDocument = (userId: string): string =>
   `/users/${userId}/activity`;
@@ -172,7 +169,7 @@ export const firebaseDB: Database = {
     );
     const category = await categoryRef.once("value");
     if (!category.exists()) {
-      throw new Error(`Unable to find category with id ${categoryId}`);
+      throw new CategoryNotFoundError(categoryId);
     }
     await categoryRef.set(newCategory);
   },
@@ -182,7 +179,7 @@ export const firebaseDB: Database = {
     );
     const category = await categoryRef.once("value");
     if (!category.exists()) {
-      throw new Error(`Unable to find category with id ${categoryId}`);
+      throw new CategoryNotFoundError(categoryId);
     }
     await categoryRef.remove();
   },
@@ -227,32 +224,7 @@ export const firebaseDB: Database = {
     return Object.keys(updates).length;
   },
 
-  addActivityNameToCategory: async (userId, categoryId, activityName) => {
-    const categoriesRef = database.ref(categoryDocument(userId));
-    const catSnapshot = await categoriesRef.once("value");
-    const categories = catSnapshot.val() as CategoryMap | null;
-    if (!categories) {
-      throw new Error("No categories found");
-    }
-
-    // Validate not already in another category
-    for (const [catId, cat] of Object.entries(categories)) {
-      if ((cat.activityNames ?? []).includes(activityName)) {
-        if (catId === categoryId) return; // already in target, no-op
-        throw new Error(
-          `Activity name "${activityName}" already belongs to category "${cat.name}"`
-        );
-      }
-    }
-
-    const targetCat = categories[categoryId];
-    if (!targetCat) {
-      throw new Error(`Category ${categoryId} not found`);
-    }
-
-    const newNames = [...(targetCat.activityNames ?? []), activityName];
-    await categoriesRef.child(categoryId).child("activityNames").set(newNames);
-  },
+  addActivityNameToCategory,
 
   getUserData: async (userId) => {
     const snapshot = await database.ref(userDocument(userId)).once("value");

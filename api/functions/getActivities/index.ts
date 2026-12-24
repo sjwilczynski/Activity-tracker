@@ -1,33 +1,31 @@
-import { app, type HttpRequest, type HttpResponseInit } from "@azure/functions";
-import { getUserId } from "../../authorization/firebaseAuthorization";
 import { firebaseDB as database } from "../../database/firebaseDB";
+import {
+  defineHttpHandler,
+  HttpBadRequestError,
+} from "../../http/defineHttpHandler";
 import { mapToList } from "../../utils/mapToList";
+import { LIMITS } from "../../validation/constants";
 
-async function getActivities(request: HttpRequest): Promise<HttpResponseInit> {
-  const idToken = request.headers.get("x-auth-token");
-  let userId: string;
-  try {
-    userId = await getUserId(idToken);
-  } catch (err) {
-    return { status: 401, body: (err as Error).message };
+function parseLimitQuery(rawLimit: string | null): number | undefined {
+  if (rawLimit === null || rawLimit === "") return undefined;
+  if (!/^[1-9]\d*$/.test(rawLimit)) {
+    throw new HttpBadRequestError("limit must be a positive integer");
   }
-
-  const limitQuery = request.query.get("limit");
-  const limit = limitQuery ? parseInt(limitQuery) : undefined;
-
-  const enrichedActivityMap =
-    (await database.getActivities(userId, limit)) ?? {};
-  const activities = mapToList(enrichedActivityMap);
-
-  return {
-    status: 200,
-    jsonBody: activities,
-  };
+  const parsed = Number(rawLimit);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new HttpBadRequestError("limit must be a positive integer");
+  }
+  return Math.min(parsed, LIMITS.MAX_ACTIVITIES_PER_USER);
 }
 
-app.http("getActivities", {
+export const getActivities = defineHttpHandler({
+  name: "getActivities",
   methods: ["GET"],
-  authLevel: "anonymous",
   route: "activities",
-  handler: getActivities,
+  handler: async ({ userId, request }) => {
+    const limit = parseLimitQuery(request.query.get("limit"));
+    const enrichedActivityMap =
+      (await database.getActivities(userId, limit)) ?? {};
+    return { status: 200, jsonBody: mapToList(enrichedActivityMap) };
+  },
 });

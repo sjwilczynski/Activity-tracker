@@ -15,7 +15,9 @@ import type { ActivityRecordWithId } from "../data";
 import { useActivities } from "../data";
 import {
   type ComparisonPeriod,
+  getActiveComparisonRecords,
   getAvailableYears,
+  getComparisonSeries,
   getMostPopularActivity,
   getPeriodActivities,
   getPeriodLabel,
@@ -23,11 +25,7 @@ import {
   MONTH_NAMES,
   periodsFromParams,
   periodsToParam,
-} from "./compare-utils";
-import {
-  getActiveComparisonRecords,
-  getComparisonSeries,
-} from "./comparison-data";
+} from "../data/comparison";
 import { PeriodSelector } from "./PeriodSelector";
 
 function getMostActiveTimeUnit(

@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { expect, userEvent, waitFor, within } from "storybook/test";
-import { periodsFromParams } from "@/pages/compare-utils";
-import { getComparisonSeries } from "@/pages/comparison-data";
+import { getComparisonSeries, periodsFromParams } from "@/data/comparison";
 import { ComparisonChart } from "./ComparisonChart";
 
 const records = [

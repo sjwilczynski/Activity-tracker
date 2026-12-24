@@ -1,31 +1,34 @@
 import { useIsFetching, useQuery } from "@tanstack/react-query";
 import { getRouteApi } from "@tanstack/react-router";
+import { useAuthContext } from "../../../auth";
+import { apiFetch, type GetAuthToken } from "../../apiClient";
 import {
   exportApiPath,
   getActivitiesQueryId,
 } from "../../react-query-config/query-constants";
-import { useRequestConfig } from "../useRequestConfig";
 
 export const useActivities = () => {
   const { activitiesQuery } = getRouteApi("/_authenticated").useRouteContext();
   return useQuery(activitiesQuery);
 };
 
-export const useExportUserData = () => {
-  const getConfig = useRequestConfig();
+export async function exportUserData(
+  getAuthToken: GetAuthToken
+): Promise<string> {
+  const response = await apiFetch(getAuthToken, exportApiPath, {
+    method: "GET",
+  });
+  const data = await response.json();
+  return JSON.stringify(data, null, 2);
+}
 
-  return async (): Promise<string> => {
-    const config = await getConfig();
-    const response = await fetch(exportApiPath, {
-      method: "GET",
-      headers: { "x-auth-token": config["x-auth-token"] },
-    });
-    if (!response.ok) {
-      throw new Error(`Export failed: ${response.status}`);
-    }
-    const data = await response.json();
-    return JSON.stringify(data, null, 2);
-  };
+export const useExportUserData = () => {
+  const { getIdToken } = useAuthContext();
+  const getAuthToken: GetAuthToken =
+    getIdToken ??
+    (() => Promise.reject(new Error("No function to fetch the auth token")));
+
+  return () => exportUserData(getAuthToken);
 };
 
 export const useIsFetchingActivities = () => {
