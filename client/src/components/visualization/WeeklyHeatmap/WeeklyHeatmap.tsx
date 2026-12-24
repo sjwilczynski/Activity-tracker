@@ -1,6 +1,5 @@
 import { format } from "date-fns";
 import {
-  memo,
   useId,
   useRef,
   useState,
@@ -9,7 +8,7 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from "react";
-import { formatActivityCount, HeatmapCell } from "./HeatmapCell";
+import { HeatmapCell } from "./HeatmapCell";
 import { HeatmapLegend } from "./HeatmapLegend";
 import { getMonthLabels, type WeeklyBucket } from "./weekly-heatmap-data";
 
@@ -17,13 +16,6 @@ type WeeklyHeatmapProps = {
   buckets: WeeklyBucket[];
   monthLabels?: (string | null)[];
   showFooter?: boolean;
-};
-
-type ReadoutAnchor = {
-  index: number;
-  left: number;
-  top: number;
-  containerWidth: number;
 };
 
 function buildSummary(buckets: WeeklyBucket[]): string {
@@ -47,68 +39,15 @@ function formatRange(bucket: WeeklyBucket): string {
   )}`;
 }
 
-const HeatmapCells = memo(function HeatmapCells({
-  buckets,
-  labels,
-  selectedIndex,
-}: {
-  buckets: WeeklyBucket[];
-  labels: (string | null)[];
-  selectedIndex: number;
-}) {
-  return (
-    <>
-      {buckets.map((bucket, index) => (
-        <div key={bucket.weekStart.getTime()} className="relative pt-4">
-          {labels[index] && (
-            <span
-              aria-hidden="true"
-              className="absolute top-0 left-0 text-[11px] leading-none text-muted-foreground whitespace-nowrap"
-            >
-              {labels[index]}
-            </span>
-          )}
-          <HeatmapCell
-            bucket={bucket}
-            index={index}
-            tabIndex={index === selectedIndex ? 0 : -1}
-            selected={index === selectedIndex}
-          />
-        </div>
-      ))}
-    </>
-  );
-});
-
-function readCellFromTarget(
+function readCellIndex(
   target: EventTarget | null,
-  container: HTMLDivElement | null
-): ReadoutAnchor | null {
-  if (!(target instanceof Element) || !container) return null;
+  grid: HTMLDivElement | null
+): number | null {
+  if (!(target instanceof Element) || !grid) return null;
   const button = target.closest<HTMLButtonElement>("[data-week-index]");
-  if (!button || !container.contains(button)) return null;
+  if (!button || !grid.contains(button)) return null;
   const index = Number(button.dataset.weekIndex);
-  if (!Number.isInteger(index)) return null;
-  const buttonRect = button.getBoundingClientRect();
-  const containerRect = container.getBoundingClientRect();
-  return {
-    index,
-    left: buttonRect.left - containerRect.left + buttonRect.width / 2,
-    top: buttonRect.top - containerRect.top,
-    containerWidth: containerRect.width,
-  };
-}
-
-function computeReadoutStyle(anchor: ReadoutAnchor) {
-  // Clear the 16px (pt-4) month-label row above each heatmap cell.
-  const top = anchor.top - 20;
-  if (anchor.left < 96) {
-    return { left: 0, top, transform: "translateY(-100%)" };
-  }
-  if (anchor.containerWidth - anchor.left < 96) {
-    return { right: 0, top, transform: "translateY(-100%)" };
-  }
-  return { left: anchor.left, top, transform: "translate(-50%, -100%)" };
+  return Number.isInteger(index) ? index : null;
 }
 
 export function WeeklyHeatmap({
@@ -121,57 +60,44 @@ export function WeeklyHeatmap({
   const [selectedIndex, setSelectedIndex] = useState(
     Math.max(0, buckets.length - 1)
   );
-  const [activeAnchor, setActiveAnchor] = useState<ReadoutAnchor | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
   const gridRef = useRef<HTMLDivElement | null>(null);
 
   const clampedIndex = Math.min(selectedIndex, Math.max(0, buckets.length - 1));
-  const activeBucket = buckets[activeAnchor?.index ?? clampedIndex];
-  const floatingBucket =
-    activeAnchor !== null ? buckets[activeAnchor.index] : undefined;
+  const activeBucket = buckets[hoveredIndex ?? clampedIndex];
 
   const focusCell = (index: number) => {
     const bounded = Math.max(0, Math.min(buckets.length - 1, index));
     setSelectedIndex(bounded);
-    const button = gridRef.current?.querySelector<HTMLButtonElement>(
-      `[data-week-index="${bounded}"]`
-    );
-    button?.focus();
-    if (button) {
-      setActiveAnchor(readCellFromTarget(button, containerRef.current));
-    }
+    setHoveredIndex(null);
+    gridRef.current
+      ?.querySelector<HTMLButtonElement>(`[data-week-index="${bounded}"]`)
+      ?.focus();
   };
 
   const handlePointerOver = (event: PointerEvent<HTMLDivElement>) => {
-    const anchor = readCellFromTarget(event.target, containerRef.current);
-    if (!anchor) return;
-    setActiveAnchor((prev) => (prev?.index === anchor.index ? prev : anchor));
+    const index = readCellIndex(event.target, gridRef.current);
+    if (index !== null) setHoveredIndex(index);
   };
 
   const handleSelectTarget = (target: EventTarget | null) => {
-    const anchor = readCellFromTarget(target, containerRef.current);
-    if (!anchor) return;
-    setSelectedIndex(anchor.index);
-    setActiveAnchor(anchor);
-  };
-
-  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (!event.currentTarget.contains(event.relatedTarget)) {
-      setActiveAnchor(null);
-    }
+    const index = readCellIndex(target, gridRef.current);
+    if (index === null) return;
+    setSelectedIndex(index);
+    setHoveredIndex(null);
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape") {
-      if (activeAnchor !== null) {
+      if (hoveredIndex !== null) {
         event.preventDefault();
-        setActiveAnchor(null);
+        setHoveredIndex(null);
       }
       return;
     }
 
-    const anchor = readCellFromTarget(event.target, containerRef.current);
-    const currentIndex = anchor?.index ?? clampedIndex;
+    const currentIndex =
+      readCellIndex(event.target, gridRef.current) ?? clampedIndex;
     if (event.key === "ArrowLeft") {
       event.preventDefault();
       focusCell(currentIndex - 1);
@@ -188,24 +114,10 @@ export function WeeklyHeatmap({
   };
 
   return (
-    <div ref={containerRef} className="relative space-y-3 pb-1">
+    <div className="space-y-3 pb-1">
       <p id={summaryId} className="sr-only">
         {buildSummary(buckets)}
       </p>
-
-      {floatingBucket && activeAnchor && (
-        <div
-          role="tooltip"
-          style={computeReadoutStyle(activeAnchor)}
-          className="pointer-events-none absolute z-30 w-max max-w-full rounded-md bg-primary px-3 py-1.5 text-xs text-primary-foreground shadow-md"
-        >
-          <span className="font-medium">{formatRange(floatingBucket)}</span>
-          <span className="block tabular-nums">
-            {formatActivityCount(floatingBucket.count)}
-          </span>
-        </div>
-      )}
-
       {/*
         On mobile/tablet viewports, all 52 weeks stay visible as a compact
         wrapping strip (with per-cell month markers). On xl+ viewports (where
@@ -219,27 +131,39 @@ export function WeeklyHeatmap({
         aria-label={`Weekly activity heatmap, last ${buckets.length} weeks`}
         aria-describedby={summaryId}
         onPointerOver={handlePointerOver}
-        onPointerLeave={() => setActiveAnchor(null)}
+        onPointerLeave={() => setHoveredIndex(null)}
         onClick={(e: MouseEvent<HTMLDivElement>) =>
           handleSelectTarget(e.target)
         }
         onFocus={(e: FocusEvent<HTMLDivElement>) =>
           handleSelectTarget(e.target)
         }
-        onBlur={handleBlur}
         onKeyDown={handleKeyDown}
       >
-        <HeatmapCells
-          buckets={buckets}
-          labels={labels}
-          selectedIndex={clampedIndex}
-        />
+        {buckets.map((bucket, index) => (
+          <div key={bucket.weekStart.getTime()} className="relative pt-4">
+            {labels[index] && (
+              <span
+                aria-hidden="true"
+                className="absolute top-0 left-0 text-[11px] leading-none text-muted-foreground whitespace-nowrap"
+              >
+                {labels[index]}
+              </span>
+            )}
+            <HeatmapCell
+              bucket={bucket}
+              index={index}
+              tabIndex={index === clampedIndex ? 0 : -1}
+              selected={index === clampedIndex}
+            />
+          </div>
+        ))}
       </div>
 
       {showFooter && (
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           {activeBucket ? (
-            <p className="tabular-nums">
+            <p className="tabular-nums" data-testid="heatmap-readout">
               <span className="font-semibold text-foreground">
                 {formatRange(activeBucket)}:
               </span>{" "}

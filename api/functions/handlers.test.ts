@@ -298,6 +298,22 @@ describe("HTTP handler contracts", () => {
         body: 'Activity name "Running" already belongs to category "Sports"',
       });
 
+      db.addActivityNameToCategory.mockResolvedValueOnce(undefined);
+      expect(
+        await addActivityNameToCategory(
+          req({
+            method: "POST",
+            params: { categoryId: "cat-2" },
+            body: { activityName: "  Running  " },
+          })
+        )
+      ).toEqual({ status: 200, body: "Activity name added to category" });
+      expect(db.addActivityNameToCategory).toHaveBeenCalledWith(
+        "user-1",
+        "cat-2",
+        "Running"
+      );
+
       db.addActivityNameToCategory.mockRejectedValueOnce(
         new Error("unexpected error containing not found in message")
       );
@@ -316,7 +332,7 @@ describe("HTTP handler contracts", () => {
   });
 
   describe("remaining mutation and preference handlers", () => {
-    it("executes editActivity, assignCategory, reassignCategory, deleteActivitiesByCategory, and preferences cleanly", async () => {
+    it("forwards validated arguments to the database for editActivity, category bulk ops, and preferences", async () => {
       db.editActivity.mockResolvedValueOnce(undefined);
       expect(
         await editActivity(
@@ -327,6 +343,10 @@ describe("HTTP handler contracts", () => {
           })
         )
       ).toEqual({ status: 204 });
+      expect(db.editActivity).toHaveBeenCalledWith("user-1", "a1", {
+        name: "Running",
+        date: "2026-01-01",
+      });
 
       db.bulkAssignCategory.mockResolvedValueOnce(undefined);
       expect(
@@ -337,6 +357,11 @@ describe("HTTP handler contracts", () => {
           })
         )
       ).toEqual({ status: 200, jsonBody: { ok: true } });
+      expect(db.bulkAssignCategory).toHaveBeenCalledWith(
+        "user-1",
+        "Running",
+        "c1"
+      );
 
       db.bulkReassignCategory.mockResolvedValueOnce(undefined);
       expect(
@@ -347,6 +372,11 @@ describe("HTTP handler contracts", () => {
           })
         )
       ).toEqual({ status: 200, jsonBody: { ok: true } });
+      expect(db.bulkReassignCategory).toHaveBeenCalledWith(
+        "user-1",
+        "c1",
+        "c2"
+      );
 
       db.deleteActivitiesByCategory.mockResolvedValueOnce(3);
       expect(
@@ -354,6 +384,10 @@ describe("HTTP handler contracts", () => {
           req({ method: "POST", body: { categoryId: "c1" } })
         )
       ).toEqual({ status: 200, jsonBody: { deleted: 3 } });
+      expect(db.deleteActivitiesByCategory).toHaveBeenCalledWith(
+        "user-1",
+        "c1"
+      );
 
       const prefs = {
         groupByCategory: true,
@@ -365,11 +399,13 @@ describe("HTTP handler contracts", () => {
         status: 200,
         jsonBody: prefs,
       });
+      expect(db.getPreferences).toHaveBeenCalledWith("user-1");
 
       db.setPreferences.mockResolvedValueOnce(undefined);
       expect(await setPreferences(req({ method: "PUT", body: prefs }))).toEqual(
         { status: 200, body: "Preferences saved" }
       );
+      expect(db.setPreferences).toHaveBeenCalledWith("user-1", prefs);
     });
   });
 });

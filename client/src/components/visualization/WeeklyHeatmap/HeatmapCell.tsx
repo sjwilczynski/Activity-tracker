@@ -10,7 +10,7 @@ type HeatmapCellProps = {
   selected?: boolean;
 };
 
-export function formatActivityCount(count: number): string {
+function formatActivityCount(count: number): string {
   return `${count} ${count === 1 ? "activity" : "activities"}`;
 }
 
