@@ -12,14 +12,11 @@ import {
   DialogTrigger,
 } from "../../components/ui/dialog";
 import { Label } from "../../components/ui/label";
-import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select";
+import { RadioGroup, RadioGroupItem } from "../../components/ui/radio-group";
 import type { Category } from "../../data";
 import { useDeleteCategory } from "../../data/mutations";
 import { useFeedbackToast } from "../../hooks/useFeedbackToast";
@@ -118,22 +115,21 @@ function DeleteCategoryDialogBody({
         </RadioGroup>
         {action === "reassign" && otherCategories.length > 0 && (
           <div className="space-y-2 pl-6">
-            <Label>Target category</Label>
-            <Select
+            <Label htmlFor={`delete-cat-target-${category.id}`}>
+              Target category
+            </Label>
+            <NativeSelect
+              id={`delete-cat-target-${category.id}`}
               value={effectiveTargetId}
-              onValueChange={setTargetCategoryId}
+              onChange={(e) => setTargetCategoryId(e.target.value)}
+              wrapperClassName="w-full"
             >
-              <SelectTrigger>
-                <SelectValue placeholder="Select category" />
-              </SelectTrigger>
-              <SelectContent>
-                {otherCategories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+              {otherCategories.map((cat) => (
+                <NativeSelectOption key={cat.id} value={cat.id}>
+                  {cat.name}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           </div>
         )}
       </div>

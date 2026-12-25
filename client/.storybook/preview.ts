@@ -45,7 +45,7 @@ function resetStoryData() {
 
 const preview: Preview<typeof routeTree> = {
   parameters: {
-    a11y: { test: "todo" },
+    a11y: { test: "error" },
     msw: { handlers },
     tanstack: {
       router: {

@@ -14,12 +14,9 @@ import {
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select";
 import type { Category } from "../../data";
 import { useEditCategory } from "../../data/mutations";
 import { useFeedbackToast } from "../../hooks/useFeedbackToast";
@@ -80,18 +77,15 @@ function EditCategoryDialogBody({
         </div>
         <div className="space-y-2">
           <Label htmlFor={`edit-cat-type-${category.id}`}>Type</Label>
-          <Select
+          <NativeSelect
+            id={`edit-cat-type-${category.id}`}
             value={active}
-            onValueChange={(v: "active" | "inactive") => setActive(v)}
+            onChange={(e) => setActive(e.target.value as "active" | "inactive")}
+            wrapperClassName="w-full"
           >
-            <SelectTrigger id={`edit-cat-type-${category.id}`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="active">Active</SelectItem>
-              <SelectItem value="inactive">Inactive</SelectItem>
-            </SelectContent>
-          </Select>
+            <NativeSelectOption value="active">Active</NativeSelectOption>
+            <NativeSelectOption value="inactive">Inactive</NativeSelectOption>
+          </NativeSelect>
         </div>
       </div>
       <DialogFooter>

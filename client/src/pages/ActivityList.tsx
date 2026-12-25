@@ -33,7 +33,7 @@ export const ActivityList = () => {
   const filtered = useMemo(
     () =>
       data?.length
-        ? sortDescendingByDate([...filterByDateRange(data, startDate, endDate)])
+        ? sortDescendingByDate(filterByDateRange(data, startDate, endDate))
         : [],
     [data, startDate, endDate]
   );

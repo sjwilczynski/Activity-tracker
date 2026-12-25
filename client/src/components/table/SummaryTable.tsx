@@ -131,8 +131,8 @@ export function SummaryTable(props: Props) {
               <div className="space-y-1">
                 {sortedMonthKeys.map((monthKey) => (
                   <div key={monthKey}>
-                    <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#EDF3FA] dark:bg-[#253550] mb-1">
-                      <span className="text-xs font-bold uppercase tracking-[0.18em] text-[#5085BE] dark:text-[#6b9fd4]">
+                    <div className="flex items-center gap-2 px-4 py-2 rounded-lg bg-secondary mb-1">
+                      <span className="text-xs font-bold uppercase tracking-[0.18em] text-primary">
                         {formatMonthKey(monthKey)}
                       </span>
                       <span className="text-xs text-muted-foreground">

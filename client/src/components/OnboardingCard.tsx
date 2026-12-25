@@ -4,6 +4,7 @@ import {
   defaultCategories,
   type DefaultCategory,
 } from "../data/defaultCategories";
+import { useUserPreferences } from "../data/hooks/preferences/useUserPreferences";
 import { useRestoreBackup } from "../data/mutations";
 import { useFeedbackToast } from "../hooks/useFeedbackToast";
 import { Button } from "./ui/button";
@@ -94,6 +95,7 @@ function CategoryRow({
 
 export function OnboardingCard({ onSkip }: { onSkip: () => void }) {
   const mutation = useRestoreBackup();
+  const { data: preferences } = useUserPreferences();
   const [selections, setSelections] = useState(buildInitialSelection);
   const { isError, isSuccess, isPending } = mutation;
 
@@ -143,7 +145,7 @@ export function OnboardingCard({ onSkip }: { onSkip: () => void }) {
   ).length;
 
   const handleSubmit = () => {
-    if (isPending) return;
+    if (isPending || !preferences) return;
     const categoriesToCreate = defaultCategories.filter((cat) => {
       const sel = selections.get(cat.name);
       return sel?.selected && sel.activityNames.size > 0;
@@ -168,7 +170,11 @@ export function OnboardingCard({ onSkip }: { onSkip: () => void }) {
       };
     }
 
-    mutation.mutate({ activities: {}, categories: categoriesMap });
+    mutation.mutate({
+      activities: {},
+      categories: categoriesMap,
+      preferences,
+    });
   };
 
   return (
@@ -213,7 +219,7 @@ export function OnboardingCard({ onSkip }: { onSkip: () => void }) {
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={selectedCount === 0 || isPending}
+              disabled={selectedCount === 0 || isPending || !preferences}
             >
               {isPending ? (
                 <>

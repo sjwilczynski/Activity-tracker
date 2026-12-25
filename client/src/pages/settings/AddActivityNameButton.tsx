@@ -14,12 +14,9 @@ import {
 import { Input } from "../../components/ui/input";
 import { Label } from "../../components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../../components/ui/select";
+  NativeSelect,
+  NativeSelectOption,
+} from "../../components/ui/native-select";
 import type { Category } from "../../data";
 import { useAddActivityName } from "../../data/mutations";
 import { useFeedbackToast } from "../../hooks/useFeedbackToast";
@@ -86,18 +83,21 @@ export function AddActivityNameButton({
           </div>
           <div className="space-y-2">
             <Label htmlFor="new-activity-category">Category</Label>
-            <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger id="new-activity-category">
-                <SelectValue placeholder="Select category" />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={cat.id}>
-                    {cat.name} ({cat.active ? "active" : "inactive"})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <NativeSelect
+              id="new-activity-category"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+              wrapperClassName="w-full"
+            >
+              <NativeSelectOption value="" disabled>
+                Select category
+              </NativeSelectOption>
+              {categories.map((cat) => (
+                <NativeSelectOption key={cat.id} value={cat.id}>
+                  {cat.name} ({cat.active ? "active" : "inactive"})
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           </div>
         </div>
         <DialogFooter>

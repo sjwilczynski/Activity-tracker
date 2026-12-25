@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import MockDate from "mockdate";
 import { delay, http, HttpResponse } from "msw";
-import { expect, screen, userEvent, waitFor, within } from "storybook/test";
+import { expect, userEvent, waitFor, within } from "storybook/test";
 import { multiYearActivities } from "../mocks/data/comparison";
 import { darkPreferencesHandler } from "../mocks/handlers";
 import { Compare } from "./Compare";
@@ -44,21 +44,15 @@ export const AddPeriodInteraction: Story = {
     });
 
     await step("Select February month", async () => {
-      const monthTrigger = canvas.getByRole("combobox", { name: /month/i });
-      await userEvent.click(monthTrigger);
-      const februaryOption = await screen.findByRole("option", {
-        name: "February",
-      });
-      await userEvent.click(februaryOption);
+      const monthSelect = canvas.getByRole("combobox", { name: /month/i });
+      await userEvent.selectOptions(monthSelect, "1");
     });
 
     await step("Select year 2024", async () => {
-      const yearTrigger = await canvas.findByRole("combobox", {
+      const yearSelect = await canvas.findByRole("combobox", {
         name: /year/i,
       });
-      await userEvent.click(yearTrigger);
-      const yearOption = await screen.findByRole("option", { name: "2024" });
-      await userEvent.click(yearOption);
+      await userEvent.selectOptions(yearSelect, "2024");
     });
 
     await step("Add the period", async () => {
