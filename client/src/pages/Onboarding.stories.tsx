@@ -6,6 +6,9 @@ import {
   darkPreferencesHandler,
   handlers as defaultHandlers,
 } from "../mocks/handlers";
+import { setActivities } from "../mocks/handlers/activities";
+import { setCategories } from "../mocks/handlers/categories";
+import { setPreferences } from "../mocks/handlers/preferences";
 import { Welcome } from "./Welcome";
 
 const meta: Meta<typeof Welcome> = {
@@ -251,26 +254,20 @@ export const ExistingActivitiesSkipOnboarding: Story = {
 export const PreservesDarkModeOnSubmit: Story = {
   parameters: {
     msw: {
-      handlers: [
-        http.get("*/api/categories", () => HttpResponse.json([]), {
-          once: true,
-        }),
-        http.get("*/api/activities", () => HttpResponse.json([]), {
-          once: true,
-        }),
-        http.get(
-          "*/api/preferences",
-          () =>
-            HttpResponse.json({
-              groupByCategory: true,
-              funAnimations: true,
-              isLightTheme: false,
-            }),
-          { once: true }
-        ),
-      ],
+      handlers: defaultHandlers,
     },
   },
+  loaders: [
+    () => {
+      setCategories([]);
+      setActivities([]);
+      setPreferences({
+        groupByCategory: true,
+        funAnimations: true,
+        isLightTheme: false,
+      });
+    },
+  ],
   play: async ({ canvasElement, step }) => {
     const canvas = within(canvasElement);
 
@@ -310,5 +307,54 @@ export const PreservesDarkModeOnSubmit: Story = {
         );
       }
     );
+  },
+};
+
+export const DisablesSubmitWhenPreferencesFailToLoad: Story = {
+  parameters: {
+    tanstack: {
+      router: {
+        path: "/welcome",
+        routeOverrides: {
+          "/_authenticated/welcome": {
+            loader: async (ctx: unknown) => {
+              const { context } = ctx as {
+                context: {
+                  queryClient: {
+                    prefetchQuery: (q: unknown) => Promise<unknown>;
+                  };
+                  preferencesQuery: unknown;
+                };
+              };
+              await context.queryClient.prefetchQuery(context.preferencesQuery);
+            },
+          },
+        },
+      },
+    },
+    msw: {
+      handlers: [
+        http.get(
+          "*/api/bootstrap",
+          () => new HttpResponse(null, { status: 500 })
+        ),
+        http.get("*/api/categories", () => HttpResponse.json([])),
+        http.get("*/api/activities", () => HttpResponse.json([])),
+        http.get(
+          "*/api/preferences",
+          () => new HttpResponse(null, { status: 500 })
+        ),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await expect(
+      await canvas.findByText(/welcome! set up your activities/i)
+    ).toBeInTheDocument();
+    await expect(
+      canvas.getByRole("button", { name: /get started/i })
+    ).toBeDisabled();
   },
 };

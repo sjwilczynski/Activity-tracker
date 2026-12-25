@@ -1,10 +1,17 @@
+import { barY } from "@tanstack/charts/bar";
 import { renderToStaticMarkup } from "react-dom/server";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { BarChart } from "./BarChart";
 
+vi.mock("@tanstack/charts/bar", async (importOriginal) => {
+  const actual = await importOriginal<{ barY: typeof barY }>();
+  return { ...actual, barY: vi.fn(actual.barY) };
+});
 vi.mock("@/components/styles/StylesProvider", () => ({
   useFunAnimations: () => [false, vi.fn()],
 }));
+
+beforeEach(() => vi.clearAllMocks());
 
 function extractTickLabels(html: string, axis: "x" | "y") {
   const pattern = new RegExp(
@@ -18,69 +25,41 @@ function countRenderedBars(html: string) {
   return html.match(/<(?:path|rect)\s+data-ts-key="bar-y-0:/g)?.length ?? 0;
 }
 
-it("renders individual unstacked bars per activity in flat mode, including large datasets", () => {
-  const samplePoints = [
-    {
-      name: "Run",
-      category: "Sports",
-      count: 6,
-      active: true,
-      color: "#2364a0",
-    },
-    {
-      name: "Cycle",
-      category: "Sports",
-      count: 4,
-      active: true,
-      color: "#087447",
-    },
-  ];
+const samplePoints = [
+  {
+    name: "Run",
+    category: "Sports",
+    count: 6,
+    active: true,
+    color: "#2364a0",
+  },
+  {
+    name: "Cycle",
+    category: "Sports",
+    count: 4,
+    active: true,
+    color: "#087447",
+  },
+];
 
+it("renders individual activity bars and passes y1: 0 in flat mode to bypass quadratic stacking", () => {
   const html = renderToStaticMarkup(
     <BarChart points={samplePoints} grouped={false} />
   );
 
+  // Explicit y1: 0 prevents @tanstack/charts from allocating a position-by-series stacking matrix.
+  expect(vi.mocked(barY).mock.calls[0]?.[1]?.y1).toBe(0);
   expect(html).toContain('aria-label="Activity frequency"');
   expect(html).toContain("10 logged entries. One bar per activity.");
   expect(countRenderedBars(html)).toBe(2);
   expect(extractTickLabels(html, "x")).toEqual(["Run", "Cycle"]);
-  // Unstacked max is 6 (highest individual activity), not 10 (category sum).
   expect(Number(extractTickLabels(html, "y").at(-1))).toBe(6);
-
-  const manyPoints = Array.from({ length: 1000 }, (_, index) => ({
-    name: `Activity ${index}`,
-    category: "Sports",
-    count: index + 1,
-    active: true,
-    color: "#2364a0",
-  }));
-  const largeHtml = renderToStaticMarkup(
-    <BarChart points={manyPoints} grouped={false} />
-  );
-  expect(countRenderedBars(largeHtml)).toBe(1000);
-  expect(Number(extractTickLabels(largeHtml, "y").at(-1))).toBe(1000);
 });
 
 it("stacks activities within each category in grouped mode", () => {
-  const points = [
-    {
-      name: "Run",
-      category: "Sports",
-      count: 6,
-      active: true,
-      color: "#2364a0",
-    },
-    {
-      name: "Cycle",
-      category: "Sports",
-      count: 4,
-      active: true,
-      color: "#087447",
-    },
-  ];
+  const html = renderToStaticMarkup(<BarChart points={samplePoints} grouped />);
 
-  const html = renderToStaticMarkup(<BarChart points={points} grouped />);
-
+  expect(vi.mocked(barY).mock.calls[0]?.[1]?.y1).toBeUndefined();
   expect(html).toContain(
     "10 logged entries. Bars are stacked by activity within each category."
   );

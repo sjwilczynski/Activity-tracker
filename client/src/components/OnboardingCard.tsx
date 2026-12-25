@@ -145,7 +145,7 @@ export function OnboardingCard({ onSkip }: { onSkip: () => void }) {
   ).length;
 
   const handleSubmit = () => {
-    if (isPending) return;
+    if (isPending || !preferences) return;
     const categoriesToCreate = defaultCategories.filter((cat) => {
       const sel = selections.get(cat.name);
       return sel?.selected && sel.activityNames.size > 0;
@@ -173,7 +173,7 @@ export function OnboardingCard({ onSkip }: { onSkip: () => void }) {
     mutation.mutate({
       activities: {},
       categories: categoriesMap,
-      ...(preferences ? { preferences } : {}),
+      preferences,
     });
   };
 
@@ -219,7 +219,7 @@ export function OnboardingCard({ onSkip }: { onSkip: () => void }) {
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={selectedCount === 0 || isPending}
+              disabled={selectedCount === 0 || isPending || !preferences}
             >
               {isPending ? (
                 <>
