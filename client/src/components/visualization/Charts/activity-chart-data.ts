@@ -1,10 +1,10 @@
 import type { ActivitySummaries, CategoryOption } from "@/data/types";
+import { getActivityChartColor } from "@/utils/colors";
 import { darken } from "../color";
 import {
   activeBaseColor,
   buildCategoryColorInfo,
   getActivityColor,
-  hashActivityColor,
   inactiveBaseColor,
 } from "../utils";
 
@@ -45,7 +45,9 @@ export function getActivityPoints(
       category: info.activityToCategory.get(name) ?? "other",
       active: summaries[name].active,
       count: summaries[name].count,
-      color: grouped ? getActivityColor(name, info) : hashActivityColor(name),
+      color: grouped
+        ? getActivityColor(name, info)
+        : getActivityChartColor(name),
     }));
 }
 

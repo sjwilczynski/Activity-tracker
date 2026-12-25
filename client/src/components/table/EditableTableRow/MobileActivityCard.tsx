@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import type { ActivityRecordWithId } from "../../../data";
 import { getActivityGlyph } from "../../../utils/activity-appearance";
 import { cn } from "../../../utils/cn";
-import { getActivityColor } from "../../../utils/colors";
+import { getActivityColorToken } from "../../../utils/colors";
 import { CategoryBadge } from "../../CategoryBadge";
 import { IntensityBadge } from "../../IntensityBadge";
 import { Button } from "../../ui/button";
@@ -22,7 +22,7 @@ export const MobileActivityCard = ({
   isDeleting,
   onDelete,
 }: Props) => {
-  const color = getActivityColor(record.name);
+  const token = getActivityColorToken(record.name, record.active);
 
   return (
     <div
@@ -36,15 +36,19 @@ export const MobileActivityCard = ({
       <div className="flex items-start justify-between">
         <div className="flex items-center gap-3 flex-1">
           <div
-            className="flex size-9 shrink-0 items-center justify-center rounded-full"
-            style={{ backgroundColor: `${color}18`, color }}
+            className={cn(
+              "flex size-9 shrink-0 items-center justify-center rounded-lg border",
+              token.chipBg,
+              token.text,
+              token.border
+            )}
           >
             {getActivityGlyph(record.name, record.active)}
           </div>
           <div className="flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <p className="font-semibold capitalize">{record.name}</p>
-              <CategoryBadge name={categoryName} />
+              <CategoryBadge name={categoryName} active={record.active} />
               {record.intensity && (
                 <IntensityBadge intensity={record.intensity} />
               )}

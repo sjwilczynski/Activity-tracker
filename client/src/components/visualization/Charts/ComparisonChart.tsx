@@ -9,11 +9,8 @@ import { tooltip } from "@tanstack/charts/tooltip";
 import { curveMonotoneX } from "d3-shape";
 import { useCallback, useMemo, useState } from "react";
 import { useFunAnimations } from "@/components/styles/StylesProvider";
+import { getComparisonBuckets, type ComparisonSeries } from "@/data/comparison";
 import { useIsMobile } from "@/hooks/use-mobile";
-import {
-  getComparisonBuckets,
-  type ComparisonSeries,
-} from "@/pages/comparison-data";
 import {
   chartAnimation,
   chartTheme,

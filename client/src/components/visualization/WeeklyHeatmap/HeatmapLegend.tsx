@@ -20,7 +20,6 @@ export function HeatmapLegend() {
         {HEATMAP_LEVELS.map((level) => (
           <span key={level} className="inline-flex items-center gap-1">
             <span
-              data-level={level}
               aria-hidden="true"
               className="size-[12px] rounded-[3px]"
               style={levelStyle(level)}

@@ -126,6 +126,22 @@
       }
     },
     {
+      "files": ["client/src/components/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/pages/**"],
+                "message": "Do not import from pages/ into components/. Move shared helpers to data/ or utils/."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["**/.storybook/main.{js,cjs,mjs,ts}"],
       "rules": {
         "storybook/no-uninstalled-addons": "error"

@@ -1,8 +1,8 @@
 import { format } from "date-fns";
 import { Check, ChevronLeft, ChevronRight, SkipForward } from "lucide-react";
 import { Button } from "../../components/ui/button";
-import { SEMANTIC_TONES } from "../../utils/activity-appearance";
 import { cn } from "../../utils/cn";
+import { SEMANTIC_TONES } from "../../utils/colors";
 
 type Props = {
   hasHistory: boolean;

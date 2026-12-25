@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ActivityRecordWithId } from "@/data/types";
-import { periodsFromParams } from "./compare-utils";
-import { getComparisonBuckets, getComparisonSeries } from "./comparison-data";
+import {
+  getComparisonBuckets,
+  getComparisonSeries,
+  periodsFromParams,
+} from "./comparison";
+import type { ActivityRecordWithId } from "./types";
 
 const asOf = new Date(2026, 9, 24);
 const record = (date: Date, active = true): ActivityRecordWithId => ({

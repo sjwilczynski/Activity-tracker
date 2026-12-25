@@ -19,7 +19,7 @@ import {
   MONTH_NAMES,
   PERIOD_COLORS,
   getPeriodLabel,
-} from "./compare-utils";
+} from "../data/comparison";
 
 type Props = {
   periods: ComparisonPeriod[];

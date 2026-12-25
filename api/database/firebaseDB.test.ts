@@ -112,6 +112,9 @@ vi.mock("../firebase/firebase", () => ({
   },
 }));
 
+import { ActivityNameConflict } from "../../shared/activity-names";
+import { LIMITS } from "../validation/constants";
+import { CategoryNotFoundError } from "./errors";
 // Import after mocking
 import { firebaseDB } from "./firebaseDB";
 
@@ -514,7 +517,7 @@ describe("firebaseDB", () => {
   });
 
   describe("addActivityNameToCategory", () => {
-    it("adds a new activity name to a category", async () => {
+    it("adds a new activity name to a category inside a transaction", async () => {
       seedCategories({
         catA: {
           name: "Sports",
@@ -524,15 +527,17 @@ describe("firebaseDB", () => {
         },
       });
 
+      const beforeTransactions = transactionCallCount;
       await firebaseDB.addActivityNameToCategory(USER_ID, "catA", "Swimming");
 
+      expect(transactionCallCount).toBe(beforeTransactions + 1);
       const categories = getNestedValue(
         `users/${USER_ID}/categories`
       ) as CategoryMap;
       expect(categories.catA.activityNames).toEqual(["Running", "Swimming"]);
     });
 
-    it("throws if activity name already belongs to another category", async () => {
+    it("throws ActivityNameConflict if activity name already belongs to another category", async () => {
       seedCategories({
         catA: {
           name: "Sports",
@@ -550,7 +555,7 @@ describe("firebaseDB", () => {
 
       await expect(
         firebaseDB.addActivityNameToCategory(USER_ID, "catB", "Running")
-      ).rejects.toThrow('already belongs to category "Sports"');
+      ).rejects.toBeInstanceOf(ActivityNameConflict);
     });
 
     it("is a no-op if the name is already in the target category", async () => {
@@ -571,7 +576,11 @@ describe("firebaseDB", () => {
       expect(categories.catA.activityNames).toEqual(["Running"]);
     });
 
-    it("throws if category does not exist", async () => {
+    it("throws CategoryNotFoundError if category does not exist or user has no categories", async () => {
+      await expect(
+        firebaseDB.addActivityNameToCategory(USER_ID, "nonexistent", "Running")
+      ).rejects.toBeInstanceOf(CategoryNotFoundError);
+
       seedCategories({
         catA: {
           name: "Sports",
@@ -583,7 +592,32 @@ describe("firebaseDB", () => {
 
       await expect(
         firebaseDB.addActivityNameToCategory(USER_ID, "nonexistent", "Running")
-      ).rejects.toThrow("not found");
+      ).rejects.toBeInstanceOf(CategoryNotFoundError);
+    });
+
+    it("rejects additions beyond LIMITS.MAX_ACTIVITY_NAMES_PER_CATEGORY", async () => {
+      seedCategories({
+        catA: {
+          name: "Sports",
+          active: true,
+          description: "",
+          activityNames: Array.from(
+            { length: LIMITS.MAX_ACTIVITY_NAMES_PER_CATEGORY },
+            (_, i) => `Activity ${i}`
+          ),
+        },
+      });
+
+      await expect(
+        firebaseDB.addActivityNameToCategory(USER_ID, "catA", "Overflow")
+      ).rejects.toBeInstanceOf(ActivityNameConflict);
+
+      const categories = getNestedValue(
+        `users/${USER_ID}/categories`
+      ) as CategoryMap;
+      expect(categories.catA.activityNames).toHaveLength(
+        LIMITS.MAX_ACTIVITY_NAMES_PER_CATEGORY
+      );
     });
   });
 

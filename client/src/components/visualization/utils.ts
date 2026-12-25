@@ -1,19 +1,9 @@
 import type { ActivitySummaries, CategoryOption } from "../../data";
+import { CHART_PALETTE } from "../../utils/colors";
 import { darken, lighten } from "./color";
 
-// 10 well-spaced hues for active categories
-const ACTIVE_PALETTE = [
-  "#2ecc40", // green
-  "#3498db", // blue
-  "#e67e22", // orange
-  "#9b59b6", // purple
-  "#1abc9c", // teal
-  "#f1c40f", // yellow
-  "#e84393", // pink
-  "#00b894", // mint
-  "#6c5ce7", // indigo
-  "#fd79a8", // coral
-];
+// Extended palette anchored on shared semantic chart hues for grouped categories
+const ACTIVE_PALETTE = [...CHART_PALETTE, "#e84393", "#00b894", "#6c5ce7"];
 
 export const activeBaseColor = "#2ecc40";
 export const inactiveBaseColor = "#ff4136";
@@ -94,28 +84,4 @@ export function getActivityColor(
   const step =
     siblings.length > 1 ? (actIdx / (siblings.length - 1)) * 50 - 25 : 0;
   return step > 0 ? lighten(base, step) : darken(base, -step);
-}
-
-/** Hash-based color for flat mode (same palette as utils/colors.ts) */
-const FLAT_PALETTE = [
-  "#D4764E",
-  "#5085BE",
-  "#1E7A4E",
-  "#D4A03C",
-  "#CD6078",
-  "#8b5cf6",
-  "#06b6d4",
-  "#e84393",
-  "#2ecc40",
-  "#fd79a8",
-];
-
-export function hashActivityColor(name: string): string {
-  let hash = 0;
-  const lower = name.toLowerCase().trim();
-  for (let i = 0; i < lower.length; i++) {
-    hash = (hash << 5) - hash + lower.charCodeAt(i);
-    hash |= 0;
-  }
-  return FLAT_PALETTE[Math.abs(hash) % FLAT_PALETTE.length];
 }

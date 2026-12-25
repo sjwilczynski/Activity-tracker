@@ -3,11 +3,9 @@ import { format } from "date-fns";
 import { ArrowRight, CalendarDays } from "lucide-react";
 import { IntensityBadge } from "../../components/IntensityBadge";
 import type { ActivityRecordWithId } from "../../data";
-import {
-  getActivityColorToken,
-  getActivityGlyph,
-} from "../../utils/activity-appearance";
+import { getActivityGlyph } from "../../utils/activity-appearance";
 import { cn } from "../../utils/cn";
+import { getActivityColorToken } from "../../utils/colors";
 import { formatRelativeDay } from "./welcome-metrics";
 
 type Props = {

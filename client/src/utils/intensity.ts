@@ -1,5 +1,5 @@
 import type { Intensity } from "../data/types";
-import { SEMANTIC_TONES } from "./activity-appearance";
+import { SEMANTIC_TONES } from "./colors";
 
 export const intensityLabels: Record<Intensity, string> = {
   low: "Easy",

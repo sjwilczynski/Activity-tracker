@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiFetch } from "./apiClient";
+import { exportUserData } from "./hooks/activities/useActivities";
 
 describe("apiFetch", () => {
   const getAuthToken = async () => "test-token";
@@ -63,5 +64,37 @@ describe("apiFetch", () => {
 
     expect(response.ok).toBe(false);
     expect(response.status).toBe(404);
+  });
+});
+
+describe("exportUserData", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("fetches /api/export with x-auth-token through apiFetch and returns formatted JSON", async () => {
+    const payload = { activities: {}, categories: {}, preferences: {} };
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(
+        new Response(JSON.stringify(payload), { status: 200 })
+      );
+
+    const result = await exportUserData(async () => "export-token");
+
+    expect(result).toBe(JSON.stringify(payload, null, 2));
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/export");
+    expect(new Headers(init?.headers).get("x-auth-token")).toBe("export-token");
+  });
+
+  it("propagates HTTP errors from apiFetch", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(null, { status: 429 })
+    );
+
+    await expect(
+      exportUserData(async () => "export-token")
+    ).rejects.toMatchObject({ status: 429 });
   });
 });
