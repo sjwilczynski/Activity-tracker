@@ -20,7 +20,7 @@
   --color-muted-foreground: #526277;
   --color-accent: #edf3fa;
   --color-accent-foreground: #1a1a2e;
-  --color-destructive: #d4183d;
+  --color-destructive: #c41436;
   --color-destructive-foreground: #ffffff;
   --color-border: #d8e4ee;
   --color-input: #d8e4ee;
@@ -92,11 +92,13 @@
 }
 
 :root {
+  color-scheme: light;
   --heading-gradient: linear-gradient(135deg, #1e293b 40%, #5085be);
   --color-input-background: #ffffff;
 }
 
 .dark {
+  color-scheme: dark;
   --heading-gradient: linear-gradient(135deg, #e2e8f0 40%, #6b9fd4);
   --color-input-background: transparent;
 }
@@ -158,9 +160,6 @@ body {
     -webkit-text-fill-color: transparent;
     background-clip: text;
   }
-  .dark input[type="date"]::-webkit-calendar-picker-indicator {
-    filter: invert(0.8);
-  }
 
   @keyframes icon-shake {
     0%,
@@ -206,19 +205,6 @@ body {
     animation: fade-slide-up 0.4s ease-out backwards;
   }
 
-  /* Simple fade-in for pagination */
-  @keyframes content-fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  .animate-content-fade-in {
-    animation: content-fade-in 0.2s ease-out;
-  }
-
   /* Empty state icon bounce */
   @keyframes empty-bounce {
     0%,
@@ -261,38 +247,8 @@ body {
 
   @media (prefers-reduced-motion: reduce) {
     .animate-fade-slide-up,
-    .animate-content-fade-in,
     .animate-empty-bounce,
     .animate-field-shake {
-      animation: none;
-    }
-  }
-
-  /* Success burst animation for Log Activity button */
-  @keyframes success-burst {
-    0% {
-      transform: scale(1);
-      box-shadow: 0 4px 14px rgba(80, 133, 190, 0.3);
-    }
-    30% {
-      transform: scale(1.06);
-      box-shadow:
-        0 4px 20px rgba(80, 133, 190, 0.5),
-        0 0 0 4px rgba(80, 133, 190, 0.15);
-    }
-    60% {
-      transform: scale(0.98);
-    }
-    100% {
-      transform: scale(1);
-      box-shadow: 0 4px 14px rgba(80, 133, 190, 0.3);
-    }
-  }
-  .animate-success-burst {
-    animation: success-burst 0.5s ease-out;
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .animate-success-burst {
       animation: none;
     }
   }

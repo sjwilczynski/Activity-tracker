@@ -45,9 +45,10 @@ export const ExportButton = ({
       className="flex-1 sm:flex-none"
       disabled={disabled}
       aria-disabled={isDisabled}
+      aria-label={isExporting ? "Exporting..." : "Export"}
       onClick={handleExport}
     >
-      <Download className="size-4 sm:mr-2" />
+      <Download className="size-4 sm:mr-2" aria-hidden="true" />
       <span className="hidden sm:inline">
         {isExporting ? "Exporting..." : "Export"}
       </span>

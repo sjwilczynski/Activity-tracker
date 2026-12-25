@@ -50,8 +50,9 @@ export const DeleteAllButton = ({ totalCount, disabled = false }: Props) => {
           variant="destructive"
           className="flex-1 sm:flex-none btn-icon-shake"
           disabled={disabled || isPending}
+          aria-label="Delete All"
         >
-          <Trash2 className="size-4 sm:mr-2" />
+          <Trash2 className="size-4 sm:mr-2" aria-hidden="true" />
           <span className="hidden sm:inline">Delete All</span>
         </Button>
       </AlertDialogTrigger>

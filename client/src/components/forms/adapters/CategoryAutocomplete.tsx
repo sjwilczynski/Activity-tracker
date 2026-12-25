@@ -142,42 +142,41 @@ export const CategoryAutocomplete = ({
           className="w-(--radix-popover-trigger-width) p-0"
           align="start"
           sideOffset={4}
+          aria-label={label}
         >
-          <Command filter={fuzzyFilter}>
-            <CommandInput placeholder="Search activities..." />
-            <CommandList>
-              {isLoading ? (
-                <div className="py-6 text-center text-sm text-muted-foreground">
-                  Loading...
-                </div>
-              ) : availableCategories.length === 0 ? (
-                <div className="space-y-2 px-4 py-5 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    No activity names set up yet.
-                  </p>
-                  <Link
-                    to="/settings"
-                    onClick={() => setOpen(false)}
-                    className="inline-flex text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80"
-                  >
-                    Manage categories in Settings
-                  </Link>
-                </div>
-              ) : (
-                <>
-                  <CommandEmpty>No activity found.</CommandEmpty>
-                  <CategoryOptions
-                    availableCategories={availableCategories}
-                    selectedName={value.name}
-                    onSelect={(option) => {
-                      onChange(option);
-                      setOpen(false);
-                    }}
-                  />
-                </>
-              )}
-            </CommandList>
-          </Command>
+          {isLoading ? (
+            <div className="py-6 text-center text-sm text-muted-foreground">
+              Loading...
+            </div>
+          ) : availableCategories.length === 0 ? (
+            <div className="space-y-2 px-4 py-5 text-center">
+              <p className="text-sm text-muted-foreground">
+                No activity names set up yet.
+              </p>
+              <Link
+                to="/settings"
+                onClick={() => setOpen(false)}
+                className="inline-flex text-sm font-medium text-primary underline underline-offset-4 hover:opacity-80"
+              >
+                Manage categories in Settings
+              </Link>
+            </div>
+          ) : (
+            <Command filter={fuzzyFilter}>
+              <CommandInput placeholder="Search activities..." />
+              <CommandList>
+                <CommandEmpty>No activity found.</CommandEmpty>
+                <CategoryOptions
+                  availableCategories={availableCategories}
+                  selectedName={value.name}
+                  onSelect={(option) => {
+                    onChange(option);
+                    setOpen(false);
+                  }}
+                />
+              </CommandList>
+            </Command>
+          )}
         </PopoverContent>
       </Popover>
       {error && (

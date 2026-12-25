@@ -128,7 +128,7 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
         </DialogHeader>
         <div className="space-y-4 py-4">
           <div>
-            <h4 className="font-medium mb-3">Quick Presets</h4>
+            <h3 className="font-medium mb-3">Quick Presets</h3>
             <div className="grid gap-2">
               <Button
                 type="button"
@@ -158,7 +158,7 @@ export function DateRangePicker({ value, onChange }: DateRangePickerProps) {
           </div>
 
           <div className="border-t pt-4">
-            <h4 className="font-medium mb-3">Custom Range</h4>
+            <h3 className="font-medium mb-3">Custom Range</h3>
             <div className="space-y-3">
               <div className="space-y-1.5">
                 <Label htmlFor="date-range-from">From</Label>

@@ -72,7 +72,7 @@ export function ChartLegend({
           <span
             className={cn(
               "min-w-0 [overflow-wrap:anywhere]",
-              hidden.includes(item.id) && "line-through opacity-60"
+              hidden.includes(item.id) && "line-through text-muted-foreground"
             )}
           >
             {item.name}

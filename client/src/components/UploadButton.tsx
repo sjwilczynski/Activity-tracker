@@ -21,10 +21,11 @@ export const UploadButton = () => {
         <Button
           variant="outline"
           className="flex-1 sm:flex-none"
+          aria-label="Upload"
           onPointerEnter={() => void loadUploadDialog()}
           onFocus={() => void loadUploadDialog()}
         >
-          <Upload className="size-4 sm:mr-2" />
+          <Upload className="size-4 sm:mr-2" aria-hidden="true" />
           <span className="hidden sm:inline">Upload</span>
         </Button>
       </DialogTrigger>

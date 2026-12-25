@@ -30,7 +30,7 @@ export const MobileActivityCard = ({
         "rounded-lg border p-4 space-y-3 transition-all duration-500",
         isDeleting
           ? "opacity-0 scale-95 pointer-events-none"
-          : !record.active && "opacity-75"
+          : !record.active && "bg-muted/35"
       )}
     >
       <div className="flex items-start justify-between">

@@ -94,7 +94,9 @@ test.describe("Full app navigation", () => {
     await expect(page.getByText("No periods selected")).toBeVisible();
     await page.goto("/compare?periods=year-2024&periods=year-2023");
     await expect(page.getByText("Activity Comparison")).toBeVisible();
-    await expect(page.getByText("2024", { exact: true }).first()).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Remove 2024" })
+    ).toBeVisible();
     await expect(page.getByText("Something Went Wrong")).not.toBeVisible();
   });
 

@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { http, HttpResponse } from "msw";
 import { expect, userEvent, waitFor, within } from "storybook/test";
+import { mockActivities } from "../mocks/data/activities";
 import {
   darkPreferencesHandler,
   handlers as defaultHandlers,
@@ -217,5 +218,97 @@ export const DarkMode: Story = {
     await expect(
       canvas.getByText(/welcome! set up your activities/i)
     ).toBeInTheDocument();
+  },
+};
+
+export const ExistingActivitiesSkipOnboarding: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("*/api/categories", () => HttpResponse.json([])),
+        http.get("*/api/activities", () =>
+          HttpResponse.json(mockActivities.slice(0, 3))
+        ),
+      ],
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(async () => {
+      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+
+    await expect(
+      canvas.queryByText(/welcome! set up your activities/i)
+    ).not.toBeInTheDocument();
+    await expect(
+      canvas.getByRole("heading", { name: /recent log/i })
+    ).toBeInTheDocument();
+  },
+};
+
+export const PreservesDarkModeOnSubmit: Story = {
+  parameters: {
+    msw: {
+      handlers: [
+        http.get("*/api/categories", () => HttpResponse.json([]), {
+          once: true,
+        }),
+        http.get("*/api/activities", () => HttpResponse.json([]), {
+          once: true,
+        }),
+        http.get(
+          "*/api/preferences",
+          () =>
+            HttpResponse.json({
+              groupByCategory: true,
+              funAnimations: true,
+              isLightTheme: false,
+            }),
+          { once: true }
+        ),
+      ],
+    },
+  },
+  play: async ({ canvasElement, step }) => {
+    const canvas = within(canvasElement);
+
+    await waitFor(async () => {
+      await expect(canvas.queryByRole("progressbar")).not.toBeInTheDocument();
+    });
+
+    await step("Verify dark mode is active before submitting", async () => {
+      await waitFor(async () => {
+        await expect(document.documentElement.classList.contains("dark")).toBe(
+          true
+        );
+      });
+    });
+
+    await step(
+      "Submit onboarding and verify dark mode is preserved",
+      async () => {
+        await userEvent.click(
+          canvas.getByRole("button", { name: /get started/i })
+        );
+
+        await waitFor(async () => {
+          await expect(
+            canvas.queryByText(/welcome! set up your activities/i)
+          ).not.toBeInTheDocument();
+        });
+
+        await waitFor(async () => {
+          await expect(
+            canvas.getByRole("heading", { name: /log your first activity/i })
+          ).toBeInTheDocument();
+        });
+
+        await expect(document.documentElement.classList.contains("dark")).toBe(
+          true
+        );
+      }
+    );
   },
 };

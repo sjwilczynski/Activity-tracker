@@ -91,7 +91,8 @@ export default defineConfig((): UserConfig => {
     base: "/",
     build: {
       outDir: "build/client",
-      target: ["chrome107", "edge107", "firefox104", "safari16"],
+      // Baseline Newly Available browser targets
+      target: ["chrome141", "edge141", "firefox147", "safari26.2", "ios26.2"],
     },
     server: {
       port: 3000,

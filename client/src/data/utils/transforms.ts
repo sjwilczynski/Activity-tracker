@@ -37,8 +37,8 @@ export function filterByDateRange(
   );
 }
 
-export function sortDescendingByDate(records: ActivityRecordWithId[]) {
-  return records.sort((record1, record2) => {
-    return record2.date.valueOf() - record1.date.valueOf();
-  });
+export function sortDescendingByDate(records: readonly ActivityRecordWithId[]) {
+  return records.toSorted(
+    (record1, record2) => record2.date.valueOf() - record1.date.valueOf()
+  );
 }

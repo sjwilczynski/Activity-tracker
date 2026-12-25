@@ -66,8 +66,8 @@ export function AppearanceTab() {
             </div>
             <p className="text-sm text-muted-foreground">
               {funAnimations
-                ? "Celebration effect plays when you log an activity"
-                : "No extra animations on actions"}
+                ? "Charts animate smoothly when data loads or updates"
+                : "Charts render immediately without animations"}
             </p>
           </div>
           <button

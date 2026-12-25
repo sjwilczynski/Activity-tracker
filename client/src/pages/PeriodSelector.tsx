@@ -11,12 +11,9 @@ import {
 } from "../components/ui/card";
 import { Label } from "../components/ui/label";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "../components/ui/select";
+  NativeSelect,
+  NativeSelectOption,
+} from "../components/ui/native-select";
 import {
   type ComparisonPeriod,
   MONTH_NAMES,
@@ -90,55 +87,51 @@ export function PeriodSelector({ periods, setPeriods, availableYears }: Props) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-2">
             <Label htmlFor="compare-type">Comparison Type</Label>
-            <Select
+            <NativeSelect
+              id="compare-type"
               value={comparisonType}
-              onValueChange={(v) => setComparisonType(v as "month" | "year")}
+              onChange={(e) =>
+                setComparisonType(e.target.value as "month" | "year")
+              }
+              wrapperClassName="w-full"
             >
-              <SelectTrigger id="compare-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="month">By Month</SelectItem>
-                <SelectItem value="year">By Year</SelectItem>
-              </SelectContent>
-            </Select>
+              <NativeSelectOption value="month">By Month</NativeSelectOption>
+              <NativeSelectOption value="year">By Year</NativeSelectOption>
+            </NativeSelect>
           </div>
 
           {comparisonType === "month" && (
             <div className="space-y-2">
               <Label htmlFor="compare-month">Month</Label>
-              <Select
+              <NativeSelect
+                id="compare-month"
                 value={String(selectedMonth)}
-                onValueChange={(v) => setSelectedMonth(Number(v))}
+                onChange={(e) => setSelectedMonth(Number(e.target.value))}
+                wrapperClassName="w-full"
               >
-                <SelectTrigger id="compare-month">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {MONTH_NAMES.map((name, i) => (
-                    <SelectItem key={i} value={String(i)}>
-                      {name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                {MONTH_NAMES.map((name, i) => (
+                  <NativeSelectOption key={name} value={String(i)}>
+                    {name}
+                  </NativeSelectOption>
+                ))}
+              </NativeSelect>
             </div>
           )}
 
           <div className="space-y-2">
             <Label htmlFor="compare-year">Year</Label>
-            <Select value={selectedYear} onValueChange={setSelectedYear}>
-              <SelectTrigger id="compare-year">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {availableYears.map((year) => (
-                  <SelectItem key={year} value={String(year)}>
-                    {year}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <NativeSelect
+              id="compare-year"
+              value={selectedYear}
+              onChange={(e) => setSelectedYear(e.target.value)}
+              wrapperClassName="w-full"
+            >
+              {availableYears.map((year) => (
+                <NativeSelectOption key={year} value={String(year)}>
+                  {year}
+                </NativeSelectOption>
+              ))}
+            </NativeSelect>
           </div>
 
           <div className="space-y-2">

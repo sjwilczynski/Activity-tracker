@@ -58,7 +58,7 @@ export const RowInReadMode = ({
         "flex items-center gap-4 px-4 py-3 rounded-lg transition-all duration-500 hover:bg-secondary dark:hover:bg-[#253550]/50 group",
         isDeleting
           ? "opacity-0 scale-95 pointer-events-none"
-          : !record.active && "opacity-75"
+          : !record.active && "bg-muted/35"
       )}
     >
       <div

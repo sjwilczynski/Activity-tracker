@@ -11,17 +11,10 @@
       "ignoreDependencies": ["chromatic"]
     },
     "api": {
-      "entry": [
-        "functions/*/index.ts",
-        "scripts/migrate.ts",
-        "scripts/migrate-local-test.ts"
-      ],
+      "entry": ["functions/*/index.ts"],
       "project": ["**/*.ts"],
       "ignoreBinaries": ["func"],
-      "ignore": [
-        "firebase/firebaseConfig.d.json.ts",
-        "utils/defaultCategories.ts"
-      ]
+      "ignore": ["firebase/firebaseConfig.d.json.ts"]
     }
   },
   "ignore": ["**/mocks/**"],

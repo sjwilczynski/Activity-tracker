@@ -29,7 +29,11 @@ function WelcomeBody({ displayName }: { displayName?: string | null }) {
     [activities, categories]
   );
 
-  if (!onboardingSkipped && categories.length === 0) {
+  if (
+    !onboardingSkipped &&
+    categories.length === 0 &&
+    activities.length === 0
+  ) {
     return (
       <div className="space-y-6">
         <header>
