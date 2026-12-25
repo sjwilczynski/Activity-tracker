@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/tanstack-react";
 import { addDays, startOfWeek, subWeeks } from "date-fns";
-import { expect, userEvent, within } from "storybook/test";
+import { expect, fireEvent, userEvent, within } from "storybook/test";
 import {
   buildWeeklyHeatmap,
   type HeatmapActivity,
@@ -55,7 +55,7 @@ const buckets = buildWeeklyHeatmap(seededActivities(), {
 function HeatmapPreview() {
   return (
     <div className="max-w-4xl rounded-lg border bg-card p-4">
-      <WeeklyHeatmap buckets={buckets} showFooter />
+      <WeeklyHeatmap buckets={buckets} />
     </div>
   );
 }
@@ -115,6 +115,23 @@ export const Default: Story = {
     await expect(canvas.getByText(/9 active entries/i)).toBeInTheDocument();
     await userEvent.unhover(maxWeek);
     await expect(canvas.getByText(/2 active entries/i)).toBeInTheDocument();
+
+    // Clicking a cell selects it even when click does not move focus (e.g., Safari).
+    await fireEvent.click(maxWeek);
+    await expect(maxWeek).toHaveAttribute("aria-pressed", "true");
+    await expect(prevWeek).toHaveAttribute("aria-pressed", "false");
+    await expect(canvas.getByText(/9 active entries/i)).toBeInTheDocument();
+
+    // Home, End, and ArrowRight traverse cleanly across the roving tabindex strip.
+    maxWeek.focus();
+    await userEvent.keyboard("{Home}");
+    await expect(cells[0]).toHaveFocus();
+    await expect(cells[0]).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{End}");
+    await expect(busyWeek).toHaveFocus();
+    await expect(busyWeek).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{ArrowLeft}{ArrowRight}");
+    await expect(busyWeek).toHaveFocus();
 
     // The legend is present with explicit bucket thresholds.
     await expect(canvas.getByText("Less")).toBeInTheDocument();
